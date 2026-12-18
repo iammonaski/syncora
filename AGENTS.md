@@ -64,6 +64,7 @@ src/env.ts           validated environment variables
 8. **Never edit generated files by hand:** `src/server/db/auth-schema.ts`, `drizzle/` migrations (regenerate instead).
 9. **Secrets** live in `.env` (never committed); keep `.env.example` in sync with `src/env.ts`.
 10. Prefer small, typed functions. No `any`; if unavoidable, add a comment explaining why.
+11. **Never use loading text to show loading state** use skeletons that matches the element and sub element's shape.
 
 ## Workflow
 
