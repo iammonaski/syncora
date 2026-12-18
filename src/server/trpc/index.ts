@@ -1,2 +1,10 @@
-// tRPC routers (boards, invites, activity) will be implemented in M1.
-export {};
+import { boardsRouter } from "./routers/boards";
+import { invitesRouter } from "./routers/invites";
+import { createTRPCRouter } from "./trpc";
+
+export const appRouter = createTRPCRouter({
+  boards: boardsRouter,
+  invites: invitesRouter,
+});
+
+export type AppRouter = typeof appRouter;
