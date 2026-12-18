@@ -7,6 +7,10 @@ describe("M0 scaffold", () => {
     const parsed = parseEnv({
       DATABASE_URL: "postgresql://user:pass@localhost:5432/syncora",
       NODE_ENV: "test",
+      BETTER_AUTH_SECRET: "0123456789abcdef0123456789abcdef",
+      BETTER_AUTH_URL: "http://localhost:3000",
+      GOOGLE_CLIENT_ID: "test-client-id",
+      GOOGLE_CLIENT_SECRET: "test-client-secret",
     });
 
     expect(parsed.DATABASE_URL).toBe(

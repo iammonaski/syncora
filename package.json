@@ -13,21 +13,28 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:e2e": "echo \"Playwright e2e tests not configured yet (M6)\"",
-    "db:generate": "echo \"Drizzle generate not configured yet (M1)\"",
-    "db:migrate": "echo \"Drizzle migrate not configured yet (M1)\"",
-    "auth:generate": "echo \"Better Auth generate not configured yet (M1)\""
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "auth:generate": "bunx @better-auth/cli@latest generate --config src/server/auth.ts --output src/server/db/auth-schema.ts --yes"
   },
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@tanstack/react-query": "^5.108.8",
+    "@trpc/client": "^11.37.1",
+    "@trpc/server": "^11.37.1",
+    "@trpc/tanstack-react-query": "^11.37.1",
+    "better-auth": "^1.7.30",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "date-fns": "^4.4.0",
+    "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.94.0",
     "next": "16.5.3",
     "next-themes": "^0.4.6",
+    "pg": "^8.23.1",
     "react": "19.3.1",
     "react-day-picker": "^10.0.3",
     "react-dom": "19.3.1",
@@ -41,8 +48,10 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "prettier": "^3.10.3",

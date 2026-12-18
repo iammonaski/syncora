@@ -31,4 +31,8 @@ jobs:
         env:
           DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/syncora_ci"
           NODE_ENV: "test"
+          BETTER_AUTH_SECRET: "ci-secret-0123456789abcdef0123456789abcdef"
+          BETTER_AUTH_URL: "http://localhost:3000"
+          GOOGLE_CLIENT_ID: "ci-google-client-id"
+          GOOGLE_CLIENT_SECRET: "ci-google-client-secret"
         run: bun run check
