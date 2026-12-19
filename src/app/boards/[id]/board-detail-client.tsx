@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Copy } from "lucide-react";
 import { toast } from "sonner";
+import { useBoardSync } from "@/client/use-board-sync";
 import { useTRPC } from "@/client/trpc";
+import { BoardTasks } from "@/components/board/board-tasks";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,12 +31,6 @@ function getInitials(name: string): string {
 export function BoardDetailClient({ boardId }: { boardId: string }) {
   const trpc = useTRPC();
   const boardQuery = useQuery(trpc.boards.get.queryOptions({ boardId }));
-
-  async function handleCopyInvite(inviteCode: string) {
-    const url = `${window.location.origin}/join/${inviteCode}`;
-    await navigator.clipboard.writeText(url);
-    toast.success("Invite link copied");
-  }
 
   if (boardQuery.isLoading) {
     return (
@@ -70,6 +66,30 @@ export function BoardDetailClient({ boardId }: { boardId: string }) {
 
   const board = boardQuery.data;
 
+  return <BoardDetailContent board={board} />;
+}
+
+interface BoardDetail {
+  id: string;
+  name: string;
+  inviteCode: string;
+  members: {
+    userId: string;
+    name: string;
+    image: string | null;
+    role: string;
+  }[];
+}
+
+function BoardDetailContent({ board }: { board: BoardDetail }) {
+  const sync = useBoardSync(board.id);
+
+  async function handleCopyInvite(inviteCode: string) {
+    const url = `${window.location.origin}/join/${inviteCode}`;
+    await navigator.clipboard.writeText(url);
+    toast.success("Invite link copied");
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 p-4 sm:p-6">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
@@ -100,6 +120,8 @@ export function BoardDetailClient({ boardId }: { boardId: string }) {
           Invite teammates
         </Button>
       </header>
+
+      <BoardTasks boardId={board.id} members={board.members} sync={sync} />
 
       <Card className="rounded-2xl">
         <CardHeader>

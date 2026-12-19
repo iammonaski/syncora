@@ -15,6 +15,7 @@ export function getSocket(): AppSocket {
   if (!socket) {
     socket = io({
       autoConnect: true,
+      withCredentials: true,
     });
   }
   return socket;
