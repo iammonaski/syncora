@@ -10,10 +10,7 @@ async function main(): Promise<void> {
   // Import app modules only after loadEnvConfig so module-level getEnv() calls
   // see .env values in dev and in the bundled production server.
   const { getEnv } = await import("./src/env");
-  const { DrizzleBoardRepository } =
-    await import("./src/server/db/board-repository");
-  const { createSocketServer } = await import("./src/server/socket");
-  const { authenticateSocket } = await import("./src/server/socket/auth");
+  const { attachCollaboration } = await import("./src/server/collab");
 
   const env = getEnv();
   const dev = env.NODE_ENV !== "production";
@@ -28,10 +25,15 @@ async function main(): Promise<void> {
     void handle(req, res);
   });
 
-  createSocketServer(httpServer, {
-    authenticate: authenticateSocket,
-    repo: new DrizzleBoardRepository(),
-  });
+  const collaboration = attachCollaboration(httpServer);
+
+  const shutdown = () => {
+    void collaboration.close().finally(() => {
+      httpServer.close();
+    });
+  };
+  process.once("SIGTERM", shutdown);
+  process.once("SIGINT", shutdown);
 
   httpServer.listen(port, hostname, () => {
     console.log(`Syncora listening on http://${hostname}:${port}`);
