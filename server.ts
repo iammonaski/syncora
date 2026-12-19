@@ -1,22 +1,27 @@
 import { createServer } from "node:http";
 import { loadEnvConfig } from "@next/env";
 import next from "next";
-import { getEnv } from "./src/env";
-import { DrizzleBoardRepository } from "./src/server/db/board-repository";
-import { createSocketServer } from "./src/server/socket";
-import { authenticateSocket } from "./src/server/socket/auth";
 
 loadEnvConfig(process.cwd());
 
-const env = getEnv();
-const dev = env.NODE_ENV !== "production";
 const hostname = "0.0.0.0";
-const port = env.PORT;
-
-const app = next({ dev, hostname, port });
-const handle = app.getRequestHandler();
 
 async function main(): Promise<void> {
+  // Import app modules only after loadEnvConfig so module-level getEnv() calls
+  // see .env values in dev and in the bundled production server.
+  const { getEnv } = await import("./src/env");
+  const { DrizzleBoardRepository } =
+    await import("./src/server/db/board-repository");
+  const { createSocketServer } = await import("./src/server/socket");
+  const { authenticateSocket } = await import("./src/server/socket/auth");
+
+  const env = getEnv();
+  const dev = env.NODE_ENV !== "production";
+  const port = env.PORT;
+
+  const app = next({ dev, hostname, port });
+  const handle = app.getRequestHandler();
+
   await app.prepare();
 
   const httpServer = createServer((req, res) => {
