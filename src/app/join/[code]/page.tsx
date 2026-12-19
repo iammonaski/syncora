@@ -2,9 +2,9 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { auth } from "@/server/auth";
-import { JoinBoardClient } from "./join-client";
+import { JoinWorkspaceClient } from "./join-client";
 
-async function JoinBoardGate({
+async function JoinWorkspaceGate({
   params,
 }: {
   params: Promise<{ code: string }>;
@@ -18,17 +18,17 @@ async function JoinBoardGate({
     redirect(`/login?next=${encodeURIComponent(`/join/${code}`)}`);
   }
 
-  return <JoinBoardClient code={code} />;
+  return <JoinWorkspaceClient code={code} />;
 }
 
-export default function JoinBoardPage({
+export default function JoinWorkspacePage({
   params,
 }: {
   params: Promise<{ code: string }>;
 }) {
   return (
     <Suspense fallback={null}>
-      <JoinBoardGate params={params} />
+      <JoinWorkspaceGate params={params} />
     </Suspense>
   );
 }

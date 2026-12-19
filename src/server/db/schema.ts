@@ -1,23 +1,34 @@
 import {
-  bigint,
+  customType,
   index,
-  jsonb,
   pgTable,
   primaryKey,
   text,
   timestamp,
-  uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema";
 
 export * from "./auth-schema";
 
-export const boards = pgTable("boards", {
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType() {
+    return "bytea";
+  },
+});
+
+/** Text column using binary collation so fractional positions sort by ASCII. */
+const cCollationText = customType<{ data: string; driverData: string }>({
+  dataType() {
+    return 'text COLLATE "C"';
+  },
+});
+
+export const workspaces = pgTable("workspaces", {
   id: uuid("id").defaultRandom().primaryKey(),
   name: text("name").notNull(),
   inviteCode: text("invite_code").notNull().unique(),
-  seq: bigint("seq", { mode: "number" }).notNull().default(0),
   createdBy: text("created_by")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
@@ -26,50 +37,42 @@ export const boards = pgTable("boards", {
     .notNull(),
 });
 
-export const boardMembers = pgTable(
-  "board_members",
+export const workspaceMembers = pgTable(
+  "workspace_members",
   {
-    boardId: uuid("board_id")
+    workspaceId: uuid("workspace_id")
       .notNull()
-      .references(() => boards.id, { onDelete: "cascade" }),
+      .references(() => workspaces.id, { onDelete: "cascade" }),
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    role: text("role", { enum: ["owner", "member"] }).notNull(),
+    role: text("role", { enum: ["owner", "editor", "viewer"] }).notNull(),
     joinedAt: timestamp("joined_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
   },
   (table) => [
-    primaryKey({ columns: [table.boardId, table.userId] }),
-    index("board_members_user_id_idx").on(table.userId),
+    primaryKey({ columns: [table.workspaceId, table.userId] }),
+    index("workspace_members_user_id_idx").on(table.userId),
   ]
 );
 
-export const tasks = pgTable(
-  "tasks",
+export const pages = pgTable(
+  "pages",
   {
-    id: uuid("id").primaryKey(),
-    boardId: uuid("board_id")
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
       .notNull()
-      .references(() => boards.id, { onDelete: "cascade" }),
-    title: text("title").notNull(),
-    description: text("description"),
-    status: text("status", { enum: ["todo", "doing", "done"] })
-      .notNull()
-      .default("todo"),
-    assigneeId: text("assignee_id").references(() => user.id, {
-      onDelete: "set null",
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    parentId: uuid("parent_id").references((): AnyPgColumn => pages.id, {
+      onDelete: "cascade",
     }),
-    dueAt: timestamp("due_at", { withTimezone: true }),
-    position: text("position").notNull(),
-    fieldVersions: jsonb("field_versions")
-      .$type<Record<string, number>>()
-      .notNull()
-      .default({}),
+    title: text("title").notNull(),
+    icon: text("icon"),
+    position: cCollationText("position").notNull(),
     createdBy: text("created_by")
       .notNull()
-      .references(() => user.id),
+      .references(() => user.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -79,35 +82,20 @@ export const tasks = pgTable(
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [
-    index("tasks_board_status_position_idx").on(
-      table.boardId,
-      table.status,
+    index("pages_workspace_parent_position_idx").on(
+      table.workspaceId,
+      table.parentId,
       table.position
     ),
   ]
 );
 
-export const boardEvents = pgTable(
-  "board_events",
-  {
-    id: uuid("id").defaultRandom().primaryKey(),
-    boardId: uuid("board_id")
-      .notNull()
-      .references(() => boards.id, { onDelete: "cascade" }),
-    seq: bigint("seq", { mode: "number" }).notNull(),
-    opId: uuid("op_id").notNull(),
-    actorId: text("actor_id")
-      .notNull()
-      .references(() => user.id),
-    taskId: uuid("task_id").notNull(),
-    type: text("type").notNull(),
-    patch: jsonb("patch").$type<Record<string, unknown>>().notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-  },
-  (table) => [
-    uniqueIndex("board_events_board_seq_uidx").on(table.boardId, table.seq),
-    uniqueIndex("board_events_board_op_uidx").on(table.boardId, table.opId),
-  ]
-);
+export const pageDocuments = pgTable("page_documents", {
+  pageId: uuid("page_id")
+    .primaryKey()
+    .references(() => pages.id, { onDelete: "cascade" }),
+  state: bytea("state").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});

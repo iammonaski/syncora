@@ -14,15 +14,15 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-export function JoinBoardClient({ code }: { code: string }) {
+export function JoinWorkspaceClient({ code }: { code: string }) {
   const router = useRouter();
   const trpc = useTRPC();
   const joinedRef = useRef(false);
 
   const joinMutation = useMutation(
-    trpc.invites.join.mutationOptions({
+    trpc.workspaces.join.mutationOptions({
       onSuccess: (result) => {
-        router.replace(`/boards/${result.boardId}`);
+        router.replace(`/w/${result.workspaceId}`);
       },
     })
   );
@@ -38,18 +38,18 @@ export function JoinBoardClient({ code }: { code: string }) {
       <Card className="w-full max-w-sm rounded-2xl">
         <CardHeader>
           <CardTitle className="text-xl font-medium">
-            {joinMutation.isError ? "Invalid invite link" : "Joining board"}
+            {joinMutation.isError ? "Invalid invite link" : "Joining workspace"}
           </CardTitle>
           <CardDescription>
             {joinMutation.isError
               ? "That invite link is invalid or no longer exists"
-              : "Adding you to the board"}
+              : "Adding you to the workspace"}
           </CardDescription>
         </CardHeader>
         {joinMutation.isError && (
           <CardContent>
             <Button
-              render={<Link href="/boards">View my boards</Link>}
+              render={<Link href="/workspaces">View my workspaces</Link>}
               nativeButton={false}
               className="h-10 rounded-full"
             />

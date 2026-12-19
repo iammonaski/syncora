@@ -3,9 +3,9 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { auth } from "@/server/auth";
-import { BoardsClient } from "./boards-client";
+import { WorkspacesClient } from "./workspaces-client";
 
-async function BoardsGate() {
+async function WorkspacesGate() {
   const session = await auth.api.getSession({
     headers: await headers(),
   });
@@ -15,14 +15,14 @@ async function BoardsGate() {
   }
 
   return (
-    <BoardsClient
+    <WorkspacesClient
       userName={session.user.name}
       userImage={session.user.image ?? null}
     />
   );
 }
 
-function BoardsSkeleton() {
+function WorkspacesSkeleton() {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 p-4 sm:p-6">
       <Skeleton className="h-14 rounded-2xl" />
@@ -34,10 +34,10 @@ function BoardsSkeleton() {
   );
 }
 
-export default function BoardsPage() {
+export default function WorkspacesPage() {
   return (
-    <Suspense fallback={<BoardsSkeleton />}>
-      <BoardsGate />
+    <Suspense fallback={<WorkspacesSkeleton />}>
+      <WorkspacesGate />
     </Suspense>
   );
 }

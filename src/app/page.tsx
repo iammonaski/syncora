@@ -9,7 +9,7 @@ async function HomeRedirect() {
   });
 
   if (session?.user) {
-    redirect("/boards");
+    redirect("/workspaces");
   }
 
   return redirect("/login");

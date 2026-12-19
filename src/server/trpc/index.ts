@@ -1,10 +1,8 @@
-import { boardsRouter } from "./routers/boards";
-import { invitesRouter } from "./routers/invites";
+import { workspacesRouter } from "./routers/workspaces";
 import { createTRPCRouter } from "./trpc";
 
 export const appRouter = createTRPCRouter({
-  boards: boardsRouter,
-  invites: invitesRouter,
+  workspaces: workspacesRouter,
 });
 
 export type AppRouter = typeof appRouter;

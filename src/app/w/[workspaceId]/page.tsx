@@ -3,26 +3,26 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { auth } from "@/server/auth";
-import { BoardDetailClient } from "./board-detail-client";
+import { WorkspaceClient } from "./workspace-client";
 
-async function BoardDetailGate({
+async function WorkspaceGate({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ workspaceId: string }>;
 }) {
-  const { id } = await params;
+  const { workspaceId } = await params;
   const session = await auth.api.getSession({
     headers: await headers(),
   });
 
   if (!session?.user) {
-    redirect(`/login?next=${encodeURIComponent(`/boards/${id}`)}`);
+    redirect(`/login?next=${encodeURIComponent(`/w/${workspaceId}`)}`);
   }
 
-  return <BoardDetailClient boardId={id} />;
+  return <WorkspaceClient workspaceId={workspaceId} />;
 }
 
-function BoardDetailSkeleton() {
+function WorkspaceSkeleton() {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 p-4 sm:p-6">
       <Skeleton className="h-12 rounded-2xl" />
@@ -31,14 +31,14 @@ function BoardDetailSkeleton() {
   );
 }
 
-export default function BoardDetailPage({
+export default function WorkspacePage({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ workspaceId: string }>;
 }) {
   return (
-    <Suspense fallback={<BoardDetailSkeleton />}>
-      <BoardDetailGate params={params} />
+    <Suspense fallback={<WorkspaceSkeleton />}>
+      <WorkspaceGate params={params} />
     </Suspense>
   );
 }

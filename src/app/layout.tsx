@@ -19,7 +19,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Syncora",
-  description: "Realtime collaborative task board for student group projects",
+  description: "Collaborative docs workspace",
 };
 
 export default function RootLayout({

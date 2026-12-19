@@ -14,7 +14,7 @@ import {
 
 function LoginCard() {
   const searchParams = useSearchParams();
-  const nextPath = searchParams.get("next") || "/boards";
+  const nextPath = searchParams.get("next") || "/workspaces";
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,7 +37,7 @@ function LoginCard() {
       <CardHeader className="space-y-1">
         <CardTitle className="text-xl font-medium">Syncora</CardTitle>
         <CardDescription className="text-sm">
-          Collaborative task boards for student group projects
+          Collaborative docs for your team
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
