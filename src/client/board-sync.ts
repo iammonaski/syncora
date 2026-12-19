@@ -77,7 +77,10 @@ export function applyBoardSync(
     next = { ...next, lastSeq: event.seq };
   }
 
-  return next;
+  return {
+    ...next,
+    lastSeq: Math.max(next.lastSeq ?? 0, payload.seq),
+  };
 }
 
 /** Apply an `event:applied` broadcast, detecting gaps and duplicates. */

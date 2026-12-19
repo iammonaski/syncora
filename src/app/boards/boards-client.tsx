@@ -188,6 +188,7 @@ export function BoardsClient({ userName, userImage }: BoardsClientProps) {
                 </Button>
                 <Button
                   render={<Link href={`/boards/${board.id}`}>Open board</Link>}
+                  nativeButton={false}
                   className="h-10 rounded-full"
                 />
               </CardContent>

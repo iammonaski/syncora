@@ -449,11 +449,17 @@ describe("getBoardSync", () => {
     }
 
     expect(sync.boardId).toBe(BOARD_ID);
+    expect(sync.seq).toBe(3);
     expect(sync.events).toHaveLength(2);
     expect(sync.events[0].seq).toBe(2);
     expect(sync.events[1].seq).toBe(3);
     expect(sync.events[1].task.id).toBe(deletedTaskId);
     expect(sync.events[1].task.deletedAt).not.toBeNull();
+  });
+
+  it("returns the current seq when there are no new events", async () => {
+    const sync = await getBoardSync(repo, USER_1, BOARD_ID, 0);
+    expect(sync).toEqual({ boardId: BOARD_ID, events: [], seq: 0 });
   });
 
   it("returns full active snapshot when gap > 500", async () => {

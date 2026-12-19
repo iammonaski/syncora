@@ -56,6 +56,7 @@ export function BoardDetailClient({ boardId }: { boardId: string }) {
           <CardContent>
             <Button
               render={<Link href="/boards">View my boards</Link>}
+              nativeButton={false}
               className="h-10 rounded-full"
             />
           </CardContent>
@@ -96,6 +97,7 @@ function BoardDetailContent({ board }: { board: BoardDetail }) {
         <div className="flex items-center gap-3">
           <Button
             variant="outline"
+            nativeButton={false}
             render={
               <Link href="/boards">
                 <ArrowLeft className="size-4" />

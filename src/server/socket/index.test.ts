@@ -184,11 +184,11 @@ describe("socket server", () => {
 
     const aliceSync = waitFor<BoardSyncPayload>(alice, "board:sync");
     await emitWithAck(alice, "board:join", { boardId: BOARD_ID, lastSeq: 0 });
-    expect(await aliceSync).toEqual({ boardId: BOARD_ID, events: [] });
+    expect(await aliceSync).toEqual({ boardId: BOARD_ID, events: [], seq: 0 });
 
     const bobSync = waitFor<BoardSyncPayload>(bob, "board:sync");
     await emitWithAck(bob, "board:join", { boardId: BOARD_ID, lastSeq: 0 });
-    expect(await bobSync).toEqual({ boardId: BOARD_ID, events: [] });
+    expect(await bobSync).toEqual({ boardId: BOARD_ID, events: [], seq: 0 });
 
     const bobEvent = waitFor<{ seq: number; task: { title: string } }>(
       bob,

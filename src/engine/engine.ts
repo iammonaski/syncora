@@ -303,7 +303,7 @@ export async function getBoardSync(
   if (currentSeq - lastSeq <= SYNC_EVENT_LIMIT) {
     const events = await repo.getEventsAfter(boardId, lastSeq);
     if (events.length === 0) {
-      return { boardId, events: [] };
+      return { boardId, events: [], seq: currentSeq };
     }
 
     const activeTasks = await repo.listActiveTasks(boardId);
@@ -340,7 +340,7 @@ export async function getBoardSync(
       return { ...event, task };
     });
 
-    return { boardId, events: appliedEvents };
+    return { boardId, events: appliedEvents, seq: currentSeq };
   }
 
   const snapshot = await repo.listActiveTasks(boardId);

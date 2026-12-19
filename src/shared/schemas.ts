@@ -186,7 +186,7 @@ export const boardJoinResultSchema = z.discriminatedUnion("ok", [
 export type BoardJoinResult = z.infer<typeof boardJoinResultSchema>;
 
 export type BoardSyncPayload =
-  | { boardId: string; events: AppliedBoardEvent[] }
+  | { boardId: string; events: AppliedBoardEvent[]; seq: number }
   | { boardId: string; snapshot: Task[]; seq: number };
 
 export interface PresenceUser {

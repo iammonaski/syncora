@@ -59,6 +59,7 @@ describe("board sync state", () => {
     const state = applyBoardSync(createBoardSyncState(), {
       boardId: BOARD_ID,
       events: [makeEvent(1, task), makeEvent(2, { ...task, title: "Renamed" })],
+      seq: 2,
     });
 
     expect(state.lastSeq).toBe(2);
@@ -84,6 +85,7 @@ describe("board sync state", () => {
     const synced = applyBoardSync(createBoardSyncState(), {
       boardId: BOARD_ID,
       events: [makeEvent(1, task)],
+      seq: 1,
     });
 
     const event2 = makeEvent(2, { ...task, title: "Second" });
@@ -100,6 +102,7 @@ describe("board sync state", () => {
     const synced = applyBoardSync(createBoardSyncState(), {
       boardId: BOARD_ID,
       events: [makeEvent(1, task)],
+      seq: 1,
     });
 
     const gapped = applyRemoteEvent(
@@ -116,6 +119,7 @@ describe("board sync state", () => {
         makeEvent(2, { ...task, title: "Second" }),
         makeEvent(3, { ...task, title: "Third" }),
       ],
+      seq: 3,
     });
     expect(caughtUp.needsCatchUp).toBe(false);
     expect(caughtUp.lastSeq).toBe(3);
@@ -142,6 +146,16 @@ describe("board sync state", () => {
       deletedAt: new Date().toISOString(),
     });
     expect(activeTasks(deleted)).toHaveLength(0);
+  });
+
+  it("marks an empty board as synced from the sync seq", () => {
+    const state = applyBoardSync(createBoardSyncState(), {
+      boardId: BOARD_ID,
+      events: [],
+      seq: 0,
+    });
+    expect(state.lastSeq).toBe(0);
+    expect(state.tasks).toEqual({});
   });
 
   it("orders active tasks by position", () => {

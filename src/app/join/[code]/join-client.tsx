@@ -50,6 +50,7 @@ export function JoinBoardClient({ code }: { code: string }) {
           <CardContent>
             <Button
               render={<Link href="/boards">View my boards</Link>}
+              nativeButton={false}
               className="h-10 rounded-full"
             />
           </CardContent>
