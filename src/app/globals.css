@@ -39,10 +39,8 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --color-status-todo: var(--status-todo);
-  --color-status-doing: var(--status-doing);
-  --color-status-done: var(--status-done);
-  --color-conflict: var(--conflict);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
   --radius-sm: calc(var(--radius) * 0.25);
   --radius-md: calc(var(--radius) * 0.375);
   --radius-lg: calc(var(--radius) * 0.5);
@@ -71,10 +69,8 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: #4f46e5;
-  --status-todo: #64748b;
-  --status-doing: #d97706;
-  --status-done: #16a34a;
-  --conflict: #dc2626;
+  --success: #16a34a;
+  --warning: #d97706;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -110,10 +106,8 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: #6366f1;
-  --status-todo: #94a3b8;
-  --status-doing: #f59e0b;
-  --status-done: #22c55e;
-  --conflict: #ef4444;
+  --success: #22c55e;
+  --warning: #f59e0b;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
