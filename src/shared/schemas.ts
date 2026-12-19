@@ -137,6 +137,7 @@ export const opRejectReasonSchema = z.enum([
   "task_deleted",
   "task_not_found",
   "invalid",
+  "error",
 ]);
 export type OpRejectReason = z.infer<typeof opRejectReasonSchema>;
 
@@ -173,6 +174,16 @@ export const boardJoinSchema = z.object({
   lastSeq: z.number().int().nonnegative(),
 });
 export type BoardJoinPayload = z.infer<typeof boardJoinSchema>;
+
+export const boardJoinResultSchema = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), boardId: z.string().uuid() }),
+  z.object({
+    ok: z.literal(false),
+    boardId: z.string().uuid().optional(),
+    reason: z.enum(["invalid", "not_member", "error"]),
+  }),
+]);
+export type BoardJoinResult = z.infer<typeof boardJoinResultSchema>;
 
 export type BoardSyncPayload =
   | { boardId: string; events: AppliedBoardEvent[] }

@@ -2,7 +2,9 @@ import { createServer } from "node:http";
 import { loadEnvConfig } from "@next/env";
 import next from "next";
 import { getEnv } from "./src/env";
+import { DrizzleBoardRepository } from "./src/server/db/board-repository";
 import { createSocketServer } from "./src/server/socket";
+import { authenticateSocket } from "./src/server/socket/auth";
 
 loadEnvConfig(process.cwd());
 
@@ -21,7 +23,10 @@ async function main(): Promise<void> {
     void handle(req, res);
   });
 
-  createSocketServer(httpServer);
+  createSocketServer(httpServer, {
+    authenticate: authenticateSocket,
+    repo: new DrizzleBoardRepository(),
+  });
 
   httpServer.listen(port, hostname, () => {
     console.log(`Syncora listening on http://${hostname}:${port}`);
