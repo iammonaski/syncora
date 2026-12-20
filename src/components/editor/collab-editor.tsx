@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { HocuspocusProvider } from "@hocuspocus/provider";
 import { withCollaboration } from "@blocknote/core/yjs";
 import { useCreateBlockNote } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/shadcn";
 import "@blocknote/shadcn/style.css";
-import { createPageConnection, type CollabConnection } from "@/client/collab";
+import * as Y from "yjs";
+import { collabWebSocketUrl } from "@/client/collab";
 import { pickUserColor } from "@/domain/colors";
+import { pageDocumentName } from "@/shared/documents";
 
 interface CollabEditorProps {
   pageId: string;
@@ -21,29 +24,34 @@ export function CollabEditor({
   userName,
   editable,
 }: CollabEditorProps) {
-  const [connection] = useState<CollabConnection>(() =>
-    createPageConnection(pageId)
-  );
+  const [doc] = useState(() => new Y.Doc());
 
+  // Create the provider inside the effect so React Strict Mode's
+  // setup -> cleanup -> setup cycle leaves one live connection.
   useEffect(() => {
-    return () => connection.destroy();
-  }, [connection]);
+    const provider = new HocuspocusProvider({
+      url: collabWebSocketUrl(),
+      name: pageDocumentName(pageId),
+      document: doc,
+    });
+
+    return () => {
+      provider.destroy();
+    };
+  }, [doc, pageId]);
 
   const editor = useCreateBlockNote(
     withCollaboration({
       collaboration: {
-        fragment: connection.doc.getXmlFragment("document-store"),
+        fragment: doc.getXmlFragment("document-store"),
         user: {
           id: userId,
           name: userName,
           color: pickUserColor(userId),
         },
-        provider: {
-          awareness: connection.provider.awareness ?? undefined,
-        },
       },
     }),
-    [connection, userId, userName]
+    [doc, userId, userName]
   );
 
   return (
