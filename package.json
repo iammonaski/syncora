@@ -16,7 +16,8 @@
     "test:e2e": "echo \"Playwright e2e tests not configured yet (M6)\"",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "auth:generate": "bunx @better-auth/cli@latest generate --config src/server/auth.ts --output src/server/db/auth-schema.ts --yes"
+    "auth:generate": "bunx @better-auth/cli@latest generate --config src/server/auth.ts --output src/server/db/auth-schema.ts --yes",
+    "prepare": "husky"
   },
   "engines": {
     "node": ">=22"
@@ -65,6 +66,7 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "husky": "^9.1.7",
     "prettier": "^3.10.3",
     "tailwindcss": "4.3.3",
     "tsup": "^9.0.0",

@@ -1,0 +1,2 @@
+git diff --cached --name-only --diff-filter=ACM -z | xargs -0 -r bunx prettier --write --ignore-unknown --
+git diff --cached --name-only --diff-filter=ACM -z | xargs -0 -r git add --
