@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   can,
+  isWorkspaceRole,
   workspaceRoles,
   type Permission,
   type WorkspaceRole,
@@ -58,6 +59,20 @@ describe("permission matrix", () => {
   it("denies every permission for an unknown role", () => {
     for (const permission of permissions) {
       expect(can("member" as WorkspaceRole, permission)).toBe(false);
+    }
+  });
+});
+
+describe("isWorkspaceRole", () => {
+  it("accepts every supported role", () => {
+    for (const role of workspaceRoles) {
+      expect(isWorkspaceRole(role)).toBe(true);
+    }
+  });
+
+  it("rejects unknown or malformed values", () => {
+    for (const value of ["member", "admin", "Owner", "owner ", "", "viewers"]) {
+      expect(isWorkspaceRole(value)).toBe(false);
     }
   });
 });

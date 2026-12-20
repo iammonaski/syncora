@@ -62,4 +62,61 @@ describe("generateKeyBetween", () => {
     expect(() => generateKeyBetween("", null)).toThrow();
     expect(() => generateKeyBetween(null, "bad!char")).toThrow();
   });
+
+  it("handles no-gap edges where a shorter prefix fits", () => {
+    expect(generateKeyBetween(null, "00")).toBe("0");
+    expect(generateKeyBetween("A", "A00")).toBe("A0");
+    expect(generateKeyBetween("1", "100")).toBe("10");
+  });
+
+  it("throws when no key can fit between the bounds", () => {
+    expect(() => generateKeyBetween(null, "0")).toThrow();
+    expect(() => generateKeyBetween("A", "A0")).toThrow();
+    expect(() => generateKeyBetween("0", "00")).toThrow();
+    expect(() => generateKeyBetween("1", "10")).toThrow();
+  });
+
+  it("keeps every generated key strictly between existing bounds", () => {
+    const keys = [
+      "0",
+      "00",
+      "000",
+      "01",
+      "1",
+      "10",
+      "100",
+      "A",
+      "A0",
+      "A00",
+      "A01",
+      "V",
+      "z",
+      "zz",
+    ];
+    for (const a of keys) {
+      for (const b of keys) {
+        if (compareAscii(a, b) >= 0) continue;
+        let generated: string;
+        try {
+          generated = generateKeyBetween(a, b);
+        } catch {
+          continue;
+        }
+        expect(compareAscii(a, generated)).toBe(-1);
+        expect(compareAscii(generated, b)).toBe(-1);
+      }
+    }
+  });
+
+  it("keeps room for repeated insertions before a non-minimum key", () => {
+    let current = "1";
+    const seen = new Set<string>([current]);
+    for (let i = 0; i < 60; i++) {
+      const next = generateKeyBetween(null, current);
+      expect(compareAscii(next, current)).toBe(-1);
+      expect(seen.has(next)).toBe(false);
+      seen.add(next);
+      current = next;
+    }
+  });
 });

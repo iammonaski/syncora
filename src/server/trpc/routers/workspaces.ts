@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import type { WorkspaceRoleValue } from "@/shared/schemas";
-import type { Database } from "@/server/db";
+import type { DbExecutor } from "@/server/db";
+import { withWorkspaceLock } from "@/server/db/transaction";
 import {
   addMemberAsEditor,
   createWorkspace,
@@ -36,7 +37,7 @@ import {
 } from "@/server/collab";
 
 async function requireMembership(
-  db: Database,
+  db: DbExecutor,
   workspaceId: string,
   userId: string
 ): Promise<WorkspaceRoleValue> {
@@ -94,7 +95,7 @@ export const workspacesRouter = createTRPCRouter({
       return {
         id: workspace.id,
         name: workspace.name,
-        inviteCode: workspace.inviteCode,
+        inviteCode: role === "owner" ? workspace.inviteCode : null,
         role,
         createdAt: workspace.createdAt.toISOString(),
         members: members.map((member) => ({
@@ -172,44 +173,60 @@ export const workspacesRouter = createTRPCRouter({
   changeMemberRole: protectedProcedure
     .input(changeMemberRoleSchema)
     .mutation(async ({ ctx, input }) => {
-      const actorRole = await requireMembership(
+      const updated = await withWorkspaceLock(
         ctx.db,
         input.workspaceId,
-        ctx.user.id
-      );
-      if (!can(actorRole, "members:manage")) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Only the workspace owner can change roles",
-        });
-      }
+        async (tx) => {
+          const actorRole = await requireMembership(
+            tx,
+            input.workspaceId,
+            ctx.user.id
+          );
+          if (!can(actorRole, "members:manage")) {
+            throw new TRPCError({
+              code: "FORBIDDEN",
+              message: "Only the workspace owner can change roles",
+            });
+          }
 
-      if (input.role !== "owner") {
-        const owners = await countOwners(ctx.db, input.workspaceId);
-        if (owners <= 1) {
           const target = await getMembership(
-            ctx.db,
+            tx,
             input.workspaceId,
             input.userId
           );
-          if (target?.role === "owner") {
+          if (!target) {
             throw new TRPCError({
-              code: "BAD_REQUEST",
-              message: "A workspace needs at least one owner",
+              code: "NOT_FOUND",
+              message: "Member not found",
             });
           }
-        }
-      }
 
-      const updated = await updateMemberRole(
-        ctx.db,
-        input.workspaceId,
-        input.userId,
-        input.role
+          if (target.role === "owner" && input.role !== "owner") {
+            const owners = await countOwners(tx, input.workspaceId);
+            if (owners <= 1) {
+              throw new TRPCError({
+                code: "BAD_REQUEST",
+                message: "A workspace needs at least one owner",
+              });
+            }
+          }
+
+          const updated = await updateMemberRole(
+            tx,
+            input.workspaceId,
+            input.userId,
+            input.role
+          );
+          if (!updated) {
+            throw new TRPCError({
+              code: "NOT_FOUND",
+              message: "Member not found",
+            });
+          }
+          return updated;
+        }
       );
-      if (!updated) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Member not found" });
-      }
+
       closeUserConnections(input.workspaceId, input.userId, getHocuspocus());
       return updated;
     }),
@@ -217,37 +234,39 @@ export const workspacesRouter = createTRPCRouter({
   removeMember: protectedProcedure
     .input(removeMemberSchema)
     .mutation(async ({ ctx, input }) => {
-      const actorRole = await requireMembership(
-        ctx.db,
-        input.workspaceId,
-        ctx.user.id
-      );
-      if (!can(actorRole, "members:manage")) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Only the workspace owner can remove members",
-        });
-      }
-
-      const target = await getMembership(
-        ctx.db,
-        input.workspaceId,
-        input.userId
-      );
-      if (!target) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Member not found" });
-      }
-      if (target.role === "owner") {
-        const owners = await countOwners(ctx.db, input.workspaceId);
-        if (owners <= 1) {
+      await withWorkspaceLock(ctx.db, input.workspaceId, async (tx) => {
+        const actorRole = await requireMembership(
+          tx,
+          input.workspaceId,
+          ctx.user.id
+        );
+        if (!can(actorRole, "members:manage")) {
           throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "A workspace needs at least one owner",
+            code: "FORBIDDEN",
+            message: "Only the workspace owner can remove members",
           });
         }
-      }
 
-      await removeMemberRow(ctx.db, input.workspaceId, input.userId);
+        const target = await getMembership(tx, input.workspaceId, input.userId);
+        if (!target) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Member not found",
+          });
+        }
+        if (target.role === "owner") {
+          const owners = await countOwners(tx, input.workspaceId);
+          if (owners <= 1) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: "A workspace needs at least one owner",
+            });
+          }
+        }
+
+        await removeMemberRow(tx, input.workspaceId, input.userId);
+      });
+
       closeUserConnections(input.workspaceId, input.userId, getHocuspocus());
       return { removed: true };
     }),
@@ -255,18 +274,21 @@ export const workspacesRouter = createTRPCRouter({
   delete: protectedProcedure
     .input(getWorkspaceSchema)
     .mutation(async ({ ctx, input }) => {
-      const role = await requireMembership(
-        ctx.db,
-        input.workspaceId,
-        ctx.user.id
-      );
-      if (!can(role, "workspace:delete")) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Only the workspace owner can delete the workspace",
-        });
-      }
-      await deleteWorkspace(ctx.db, input.workspaceId);
+      await withWorkspaceLock(ctx.db, input.workspaceId, async (tx) => {
+        const role = await requireMembership(
+          tx,
+          input.workspaceId,
+          ctx.user.id
+        );
+        if (!can(role, "workspace:delete")) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Only the workspace owner can delete the workspace",
+          });
+        }
+        await deleteWorkspace(tx, input.workspaceId);
+      });
+
       closeWorkspaceConnections(input.workspaceId, getHocuspocus());
       return { deleted: true };
     }),

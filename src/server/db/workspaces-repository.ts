@@ -1,13 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
-import type { Database } from "./index";
+import type { Database, DbExecutor } from "./index";
 import { user, workspaceMembers, workspaces } from "./schema";
 
 export function generateInviteCode(): string {
   return randomBytes(6).toString("base64url");
 }
 
-export async function listWorkspacesForUser(db: Database, userId: string) {
+export async function listWorkspacesForUser(db: DbExecutor, userId: string) {
   return db
     .select({
       id: workspaces.id,
@@ -50,7 +50,7 @@ export async function createWorkspace(
 }
 
 export async function getMembership(
-  db: Database,
+  db: DbExecutor,
   workspaceId: string,
   userId: string
 ) {
@@ -66,7 +66,7 @@ export async function getMembership(
   return membership ?? null;
 }
 
-export async function getWorkspace(db: Database, workspaceId: string) {
+export async function getWorkspace(db: DbExecutor, workspaceId: string) {
   const [workspace] = await db
     .select()
     .from(workspaces)
@@ -74,7 +74,7 @@ export async function getWorkspace(db: Database, workspaceId: string) {
   return workspace ?? null;
 }
 
-export async function listMembers(db: Database, workspaceId: string) {
+export async function listMembers(db: DbExecutor, workspaceId: string) {
   return db
     .select({
       userId: user.id,
@@ -90,7 +90,7 @@ export async function listMembers(db: Database, workspaceId: string) {
 }
 
 export async function findWorkspaceByInviteCode(
-  db: Database,
+  db: DbExecutor,
   inviteCode: string
 ) {
   const [workspace] = await db
@@ -101,7 +101,7 @@ export async function findWorkspaceByInviteCode(
 }
 
 export async function addMemberAsEditor(
-  db: Database,
+  db: DbExecutor,
   workspaceId: string,
   userId: string
 ) {
@@ -112,7 +112,7 @@ export async function addMemberAsEditor(
 }
 
 export async function regenerateInviteCode(
-  db: Database,
+  db: DbExecutor,
   workspaceId: string,
   inviteCode: string
 ) {
@@ -124,6 +124,6 @@ export async function regenerateInviteCode(
   return updated ?? null;
 }
 
-export async function deleteWorkspace(db: Database, workspaceId: string) {
+export async function deleteWorkspace(db: DbExecutor, workspaceId: string) {
   await db.delete(workspaces).where(eq(workspaces.id, workspaceId));
 }

@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
-import type { Database } from "./index";
+import type { DbExecutor } from "./index";
 import { pages } from "./schema";
 
 export interface PageRow {
@@ -16,7 +16,7 @@ export interface PageRow {
 }
 
 export async function listPagesForWorkspace(
-  db: Database,
+  db: DbExecutor,
   workspaceId: string
 ): Promise<PageRow[]> {
   return db
@@ -26,13 +26,25 @@ export async function listPagesForWorkspace(
     .orderBy(asc(pages.position));
 }
 
-export async function getPage(db: Database, pageId: string) {
+/** Every page row in the workspace, including soft-deleted ones. */
+export async function listAllPagesForWorkspace(
+  db: DbExecutor,
+  workspaceId: string
+): Promise<PageRow[]> {
+  return db
+    .select()
+    .from(pages)
+    .where(eq(pages.workspaceId, workspaceId))
+    .orderBy(asc(pages.position));
+}
+
+export async function getPage(db: DbExecutor, pageId: string) {
   const [page] = await db.select().from(pages).where(eq(pages.id, pageId));
   return page ?? null;
 }
 
 export async function listSiblingPositions(
-  db: Database,
+  db: DbExecutor,
   workspaceId: string,
   parentId: string | null,
   excludeId?: string
@@ -54,7 +66,7 @@ export async function listSiblingPositions(
 }
 
 export async function insertPage(
-  db: Database,
+  db: DbExecutor,
   values: {
     workspaceId: string;
     parentId: string | null;
@@ -69,7 +81,7 @@ export async function insertPage(
 }
 
 export async function updatePageTitle(
-  db: Database,
+  db: DbExecutor,
   pageId: string,
   title: string
 ) {
@@ -82,7 +94,7 @@ export async function updatePageTitle(
 }
 
 export async function updatePageIcon(
-  db: Database,
+  db: DbExecutor,
   pageId: string,
   icon: string | null
 ) {
@@ -95,7 +107,7 @@ export async function updatePageIcon(
 }
 
 export async function updatePageParent(
-  db: Database,
+  db: DbExecutor,
   pageId: string,
   parentId: string | null,
   position: string
@@ -109,7 +121,7 @@ export async function updatePageParent(
 }
 
 export async function softDeletePages(
-  db: Database,
+  db: DbExecutor,
   pageIds: string[]
 ): Promise<void> {
   if (pageIds.length === 0) return;
@@ -119,10 +131,14 @@ export async function softDeletePages(
     .where(inArray(pages.id, pageIds));
 }
 
-export async function restorePage(db: Database, pageId: string) {
+export async function restorePage(
+  db: DbExecutor,
+  pageId: string,
+  position: string
+) {
   const [updated] = await db
     .update(pages)
-    .set({ deletedAt: null, updatedAt: new Date() })
+    .set({ deletedAt: null, position, updatedAt: new Date() })
     .where(eq(pages.id, pageId))
     .returning();
   return updated ?? null;

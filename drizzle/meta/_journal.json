@@ -8,6 +8,13 @@
       "when": 1797712248511,
       "tag": "0000_premium_fabian_cortez",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797729997850,
+      "tag": "0001_hot_the_professor",
+      "breakpoints": true
     }
   ]
 }

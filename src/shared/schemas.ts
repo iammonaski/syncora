@@ -51,17 +51,13 @@ export const removeMemberSchema = z.object({
 export const pageTitleSchema = z
   .string()
   .trim()
+  .min(1, "Page title is required")
   .max(200, "Title must be 200 characters or fewer");
 
 export const createPageSchema = z.object({
   workspaceId: uuidSchema,
   parentId: uuidSchema.nullable().optional(),
-  title: z
-    .string()
-    .trim()
-    .min(1, "Page title is required")
-    .max(200, "Title must be 200 characters or fewer")
-    .default("Untitled"),
+  title: pageTitleSchema.default("Untitled"),
 });
 
 export const listPagesSchema = z.object({

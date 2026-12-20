@@ -47,6 +47,8 @@ export function buildTree<T extends TreePage>(pages: T[]): TreePageNode[] {
 
 /** Return the IDs of every descendant of `pageId`. */
 export function getDescendantIds(pages: TreePage[], pageId: string): string[] {
+  if (!pages.some((page) => page.id === pageId)) return [];
+
   const childrenByParent = new Map<string, string[]>();
   for (const page of pages) {
     if (page.parentId === null) continue;
@@ -56,9 +58,12 @@ export function getDescendantIds(pages: TreePage[], pageId: string): string[] {
   }
 
   const result: string[] = [];
+  const visited = new Set<string>([pageId]);
   const stack = [...(childrenByParent.get(pageId) ?? [])];
   while (stack.length > 0) {
     const id = stack.pop()!;
+    if (visited.has(id)) continue;
+    visited.add(id);
     result.push(id);
     stack.push(...(childrenByParent.get(id) ?? []));
   }

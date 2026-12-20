@@ -29,3 +29,7 @@ export function getDb() {
 }
 
 export type Database = ReturnType<typeof getDb>;
+type DatabaseTransactionCallback = Parameters<Database["transaction"]>[0];
+export type DatabaseTransaction = Parameters<DatabaseTransactionCallback>[0];
+/** Either the root database client or an open transaction. */
+export type DbExecutor = Database | DatabaseTransaction;

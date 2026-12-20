@@ -1,8 +1,10 @@
 import { TRPCError } from "@trpc/server";
-import type { Database } from "@/server/db";
+import type { DbExecutor } from "@/server/db";
+import { withWorkspaceLock } from "@/server/db/transaction";
 import {
   getPage,
   insertPage,
+  listAllPagesForWorkspace,
   listPagesForWorkspace,
   listSiblingPositions,
   restorePage,
@@ -10,6 +12,7 @@ import {
   updatePageIcon,
   updatePageParent,
   updatePageTitle,
+  type PageRow,
 } from "@/server/db/pages-repository";
 import { getMembership } from "@/server/db/workspaces-repository";
 import { can, type Permission } from "@/domain/permissions";
@@ -38,7 +41,7 @@ import {
 } from "@/shared/schemas";
 
 async function requirePermission(
-  db: Database,
+  db: DbExecutor,
   workspaceId: string,
   userId: string,
   permission: Permission
@@ -60,7 +63,7 @@ async function requirePermission(
 }
 
 async function requirePageAccess(
-  db: Database,
+  db: DbExecutor,
   pageId: string,
   userId: string,
   permission: Permission
@@ -76,6 +79,16 @@ async function requirePageAccess(
     permission
   );
   return { page, role };
+}
+
+function toTreePages(rows: PageRow[]): TreePage[] {
+  return rows.map((row) => ({
+    id: row.id,
+    parentId: row.parentId,
+    position: row.position,
+    title: row.title,
+    icon: row.icon,
+  }));
 }
 
 export const pagesRouter = createTRPCRouter({
@@ -142,49 +155,58 @@ export const pagesRouter = createTRPCRouter({
   create: protectedProcedure
     .input(createPageSchema)
     .mutation(async ({ ctx, input }) => {
-      await requirePermission(
+      const created = await withWorkspaceLock(
         ctx.db,
         input.workspaceId,
-        ctx.user.id,
-        "pages:write"
-      );
-      const parentId = input.parentId ?? null;
-      if (parentId !== null) {
-        const parent = await getPage(ctx.db, parentId);
-        if (
-          !parent ||
-          parent.deletedAt !== null ||
-          parent.workspaceId !== input.workspaceId
-        ) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "Parent page not found in this workspace",
+        async (tx) => {
+          await requirePermission(
+            tx,
+            input.workspaceId,
+            ctx.user.id,
+            "pages:write"
+          );
+          const parentId = input.parentId ?? null;
+          if (parentId !== null) {
+            const parent = await getPage(tx, parentId);
+            if (
+              !parent ||
+              parent.deletedAt !== null ||
+              parent.workspaceId !== input.workspaceId
+            ) {
+              throw new TRPCError({
+                code: "BAD_REQUEST",
+                message: "Parent page not found in this workspace",
+              });
+            }
+          }
+
+          const siblings = await listSiblingPositions(
+            tx,
+            input.workspaceId,
+            parentId
+          );
+          const last =
+            siblings.length > 0 ? siblings[siblings.length - 1]! : null;
+          const position = generateKeyBetween(last?.position ?? null, null);
+
+          const inserted = await insertPage(tx, {
+            workspaceId: input.workspaceId,
+            parentId,
+            title: input.title,
+            icon: null,
+            position,
+            createdBy: ctx.user.id,
           });
+          if (!inserted) {
+            throw new TRPCError({
+              code: "INTERNAL_SERVER_ERROR",
+              message: "Failed to create page",
+            });
+          }
+          return inserted;
         }
-      }
-
-      const siblings = await listSiblingPositions(
-        ctx.db,
-        input.workspaceId,
-        parentId
       );
-      const last = siblings.length > 0 ? siblings[siblings.length - 1]! : null;
-      const position = generateKeyBetween(last?.position ?? null, null);
 
-      const created = await insertPage(ctx.db, {
-        workspaceId: input.workspaceId,
-        parentId,
-        title: input.title,
-        icon: null,
-        position,
-        createdBy: ctx.user.id,
-      });
-      if (!created) {
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to create page",
-        });
-      }
       notifyTreeChanged(input.workspaceId, getHocuspocus());
       return {
         id: created.id,
@@ -235,80 +257,98 @@ export const pagesRouter = createTRPCRouter({
   move: protectedProcedure
     .input(movePageSchema)
     .mutation(async ({ ctx, input }) => {
-      const { page } = await requirePageAccess(
-        ctx.db,
-        input.pageId,
-        ctx.user.id,
-        "pages:write"
-      );
-
-      if (input.parentId !== null) {
-        const parent = await getPage(ctx.db, input.parentId);
-        if (
-          !parent ||
-          parent.deletedAt !== null ||
-          parent.workspaceId !== page.workspaceId
-        ) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "Parent page not found in this workspace",
-          });
-        }
-      }
-
-      const all = await listPagesForWorkspace(ctx.db, page.workspaceId);
-      const treePages: TreePage[] = all.map((row) => ({
-        id: row.id,
-        parentId: row.parentId,
-        position: row.position,
-        title: row.title,
-        icon: row.icon,
-      }));
-      if (wouldCreateCycle(treePages, input.pageId, input.parentId)) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "A page cannot be moved under itself or a descendant",
-        });
-      }
-
-      const siblings = await listSiblingPositions(
-        ctx.db,
-        page.workspaceId,
-        input.parentId,
-        input.pageId
-      );
-
-      let afterIndex = -1;
-      if (input.afterId !== null) {
-        afterIndex = siblings.findIndex((row) => row.id === input.afterId);
-        if (afterIndex === -1) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "The after page is not a sibling",
-          });
-        }
-      }
-
-      const after = afterIndex >= 0 ? siblings[afterIndex]! : null;
-      const before =
-        afterIndex >= 0
-          ? (siblings[afterIndex + 1] ?? null)
-          : (siblings[0] ?? null);
-      const position = generateKeyBetween(
-        after?.position ?? null,
-        before?.position ?? null
-      );
-
-      const updated = await updatePageParent(
-        ctx.db,
-        input.pageId,
-        input.parentId,
-        position
-      );
-      if (!updated) {
+      const initial = await getPage(ctx.db, input.pageId);
+      if (!initial) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Page not found" });
       }
-      notifyTreeChanged(page.workspaceId, getHocuspocus());
+      const workspaceId = initial.workspaceId;
+
+      const updated = await withWorkspaceLock(
+        ctx.db,
+        workspaceId,
+        async (tx) => {
+          const page = await getPage(tx, input.pageId);
+          if (
+            !page ||
+            page.deletedAt !== null ||
+            page.workspaceId !== workspaceId
+          ) {
+            throw new TRPCError({
+              code: "NOT_FOUND",
+              message: "Page not found",
+            });
+          }
+          await requirePermission(tx, workspaceId, ctx.user.id, "pages:write");
+
+          if (input.parentId !== null) {
+            const parent = await getPage(tx, input.parentId);
+            if (
+              !parent ||
+              parent.deletedAt !== null ||
+              parent.workspaceId !== workspaceId
+            ) {
+              throw new TRPCError({
+                code: "BAD_REQUEST",
+                message: "Parent page not found in this workspace",
+              });
+            }
+          }
+
+          const all = await listAllPagesForWorkspace(tx, workspaceId);
+          if (
+            wouldCreateCycle(toTreePages(all), input.pageId, input.parentId)
+          ) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: "A page cannot be moved under itself or a descendant",
+            });
+          }
+
+          const siblings = await listSiblingPositions(
+            tx,
+            workspaceId,
+            input.parentId,
+            input.pageId
+          );
+
+          let afterIndex = -1;
+          if (input.afterId !== null) {
+            afterIndex = siblings.findIndex((row) => row.id === input.afterId);
+            if (afterIndex === -1) {
+              throw new TRPCError({
+                code: "BAD_REQUEST",
+                message: "The after page is not a sibling",
+              });
+            }
+          }
+
+          const after = afterIndex >= 0 ? siblings[afterIndex]! : null;
+          const before =
+            afterIndex >= 0
+              ? (siblings[afterIndex + 1] ?? null)
+              : (siblings[0] ?? null);
+          const position = generateKeyBetween(
+            after?.position ?? null,
+            before?.position ?? null
+          );
+
+          const moved = await updatePageParent(
+            tx,
+            input.pageId,
+            input.parentId,
+            position
+          );
+          if (!moved) {
+            throw new TRPCError({
+              code: "NOT_FOUND",
+              message: "Page not found",
+            });
+          }
+          return moved;
+        }
+      );
+
+      notifyTreeChanged(workspaceId, getHocuspocus());
       return {
         id: updated.id,
         parentId: updated.parentId,
@@ -319,47 +359,110 @@ export const pagesRouter = createTRPCRouter({
   delete: protectedProcedure
     .input(deletePageSchema)
     .mutation(async ({ ctx, input }) => {
-      const { page } = await requirePageAccess(
+      const initial = await getPage(ctx.db, input.pageId);
+      if (!initial) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Page not found" });
+      }
+      const workspaceId = initial.workspaceId;
+
+      const deletedIds = await withWorkspaceLock(
         ctx.db,
-        input.pageId,
-        ctx.user.id,
-        "pages:write"
+        workspaceId,
+        async (tx) => {
+          const page = await getPage(tx, input.pageId);
+          if (
+            !page ||
+            page.deletedAt !== null ||
+            page.workspaceId !== workspaceId
+          ) {
+            throw new TRPCError({
+              code: "NOT_FOUND",
+              message: "Page not found",
+            });
+          }
+          await requirePermission(tx, workspaceId, ctx.user.id, "pages:write");
+
+          const all = await listAllPagesForWorkspace(tx, workspaceId);
+          const descendants = getDescendantIds(toTreePages(all), page.id);
+          const liveIds = new Set(
+            all.filter((row) => row.deletedAt === null).map((row) => row.id)
+          );
+          const ids = [page.id];
+          for (const id of descendants) {
+            if (id !== page.id && liveIds.has(id)) {
+              ids.push(id);
+            }
+          }
+
+          await softDeletePages(tx, ids);
+          return ids;
+        }
       );
-      const all = await listPagesForWorkspace(ctx.db, page.workspaceId);
-      const treePages: TreePage[] = all.map((row) => ({
-        id: row.id,
-        parentId: row.parentId,
-        position: row.position,
-        title: row.title,
-        icon: row.icon,
-      }));
-      const descendantIds = getDescendantIds(treePages, page.id);
-      const deletedIds = [page.id, ...descendantIds];
-      await softDeletePages(ctx.db, deletedIds);
+
       const hocuspocus = getHocuspocus();
       closePageConnections(deletedIds, hocuspocus);
-      notifyTreeChanged(page.workspaceId, hocuspocus);
+      notifyTreeChanged(workspaceId, hocuspocus);
       return { deletedIds };
     }),
 
   restore: protectedProcedure
     .input(restorePageSchema)
     .mutation(async ({ ctx, input }) => {
-      const page = await getPage(ctx.db, input.pageId);
-      if (!page) {
+      const initial = await getPage(ctx.db, input.pageId);
+      if (!initial) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Page not found" });
       }
-      await requirePermission(
+      const workspaceId = initial.workspaceId;
+
+      const restored = await withWorkspaceLock(
         ctx.db,
-        page.workspaceId,
-        ctx.user.id,
-        "pages:write"
+        workspaceId,
+        async (tx) => {
+          const page = await getPage(tx, input.pageId);
+          if (!page || page.workspaceId !== workspaceId) {
+            throw new TRPCError({
+              code: "NOT_FOUND",
+              message: "Page not found",
+            });
+          }
+          await requirePermission(tx, workspaceId, ctx.user.id, "pages:write");
+
+          if (page.parentId !== null) {
+            const parent = await getPage(tx, page.parentId);
+            if (
+              !parent ||
+              parent.deletedAt !== null ||
+              parent.workspaceId !== workspaceId
+            ) {
+              throw new TRPCError({
+                code: "BAD_REQUEST",
+                message: "Restore the parent page before restoring this page",
+              });
+            }
+          }
+
+          const siblings = await listSiblingPositions(
+            tx,
+            workspaceId,
+            page.parentId,
+            page.id
+          );
+          const last =
+            siblings.length > 0 ? siblings[siblings.length - 1]! : null;
+          const position = generateKeyBetween(last?.position ?? null, null);
+
+          const updated = await restorePage(tx, input.pageId, position);
+          if (!updated) {
+            throw new TRPCError({
+              code: "NOT_FOUND",
+              message: "Page not found",
+            });
+          }
+          return updated;
+        }
       );
-      const restored = await restorePage(ctx.db, input.pageId);
-      if (!restored) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Page not found" });
-      }
-      notifyTreeChanged(page.workspaceId, getHocuspocus());
+
+      notifyTreeChanged(workspaceId, getHocuspocus());
       return { id: restored.id, deletedAt: null };
     }),
 });

@@ -1,9 +1,9 @@
 import { and, eq } from "drizzle-orm";
-import type { Database } from "./index";
+import type { DbExecutor } from "./index";
 import { workspaceMembers } from "./schema";
 import type { WorkspaceRoleValue } from "@/shared/schemas";
 
-export async function countOwners(db: Database, workspaceId: string) {
+export async function countOwners(db: DbExecutor, workspaceId: string) {
   const owners = await db
     .select({ userId: workspaceMembers.userId })
     .from(workspaceMembers)
@@ -17,7 +17,7 @@ export async function countOwners(db: Database, workspaceId: string) {
 }
 
 export async function updateMemberRole(
-  db: Database,
+  db: DbExecutor,
   workspaceId: string,
   userId: string,
   role: WorkspaceRoleValue
@@ -39,7 +39,7 @@ export async function updateMemberRole(
 }
 
 export async function removeMember(
-  db: Database,
+  db: DbExecutor,
   workspaceId: string,
   userId: string
 ) {
