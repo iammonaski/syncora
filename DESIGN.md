@@ -1,6 +1,6 @@
 # DESIGN.md
 
-Calm, spacious, soft and rounded. The page is the focus; the interface gets out of the way. Light and dark mode. Use shadcn components from `src/components/ui`, and the BlockNote shadcn UI (`@blocknote/shadcn`) so the editor inherits our tokens. No other UI library.
+Calm, spacious, soft and rounded. The page is the focus; the interface gets out of the way. Light and dark mode. Use shadcn components from `src/components/ui`, and the BlockNote shadcn UI (`@blocknote/shadcn`) so the editor inherits our tokens and follows the app's light/dark theme. No other UI library.
 
 ## Setup
 
@@ -16,11 +16,14 @@ Define everything as CSS variables in `globals.css`, with a dark override. Never
 
 | Token | Light | Use |
 |---|---|---|
-| `--accent` (brand) | `#4F46E5` | primary buttons, focus rings, links, selection |
-| `--conflict` / destructive | `#DC2626` | errors, destructive actions |
-| `--success` | `#16A34A` | "synced" and positive states |
-| `--warning` | `#D97706` | reconnecting, offline |
+| `--primary` / `--ring` (brand) | `#4F46E5` (dark `#6366F1`) | primary buttons, focus rings, links, selection |
+| `--destructive` / `--conflict` | `#DC2626` (dark `#EF4444`) | errors, destructive actions, conflicts |
+| `--status-done` | `#16A34A` (dark `#22C55E`) | done, "synced" and positive states |
+| `--status-doing` | `#D97706` (dark `#F59E0B`) | doing, reconnecting and offline states |
+| `--status-todo` | `#64748B` (dark `#94A3B8`) | todo |
 | neutrals | shadcn neutral scale | background, sidebar, card, border, muted |
+
+`--accent` is shadcn's neutral hover/surface token, not the brand colour.
 
 **Presence palette** (assigned per user by hash of ID): `#4F46E5`, `#0EA5E9`, `#14B8A6`, `#84CC16`, `#F59E0B`, `#F43F5E`, `#A855F7`, `#EC4899`. White initials on avatars. Remote cursors and name labels use the user's colour; remote selections use the same colour at about 20% opacity. Check contrast of white text on the lighter colours (lime, amber) and use dark text on them if needed.
 
@@ -47,10 +50,10 @@ Nested rule: inner radius = outer radius minus the padding between them. Never f
 ## Layout
 
 - **Left sidebar** (260px, collapsible, a sheet on mobile): workspace switcher, quick find (Cmd/Ctrl+K), page tree with nesting and expand/collapse, "New page" at the bottom. Each row: emoji icon, title (truncated), small presence dots when others are on that page, a "…" menu and a "+" for a child page on hover.
-- **Top bar:** breadcrumbs, presence avatars for the current page (max 5, then "+N"), connection pill, Share/invite button, comments toggle.
+- **Top bar:** breadcrumbs, presence avatars for the current page (max 5, then "+N"), connection pill, Share/invite button (owner only), comments toggle.
 - **Page:** centred column, max width about 720px, generous padding. Emoji icon, large title, then the editor. Slash menu for blocks, drag handles on hover, formatting toolbar on selection (from BlockNote).
 - **Comments:** a side panel (a sheet on mobile) listing threads with the quoted text, replies and resolve.
-- **Members dialog:** list with role select (owner only), remove, copy invite link, regenerate link.
+- **Members dialog:** list members with avatars and names. Owners can change roles (select), remove members, copy the invite link and regenerate it; non-owners see their role as a read-only label in sentence case.
 - Mobile first. Tap targets at least 40px.
 
 ## Collaboration UI rules

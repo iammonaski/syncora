@@ -50,8 +50,8 @@ src/components/         ui/ (shadcn), editor/, sidebar/, presence/, layout/
 src/client/             collab.ts (providers, y-indexeddb), trpc.tsx, hooks
 src/domain/             PURE logic: permissions, tree rules, ordering, colours
 src/server/db/          pg pool, Drizzle schema, repositories
-src/server/trpc/        routers: workspaces, members, pages
-src/server/collab/      hocuspocus setup, auth, persistence, upgrade routing
+src/server/trpc/        routers: workspaces (includes member procedures), pages
+src/server/collab/      hocuspocus setup, auth, persistence, upgrade routing, connection revocation, notifications
 src/shared/             Zod schemas, document-name helpers, message types
 src/env.ts              validated environment variables
 ```
@@ -62,7 +62,7 @@ src/env.ts              validated environment variables
 2. **tRPC owns structure, Yjs owns content.** The page tree, titles, members and roles change only through tRPC (validated, in transactions). Page content changes only through the Yjs document. Never mutate a Y.Doc from tRPC, and never store page content anywhere except the Yjs binary in `page_documents`.
 3. **Authorise everything on the server.** Hocuspocus `onAuthenticate` must verify the session and workspace membership for every document, and set `connection.readOnly = true` for viewers. Never trust a client-supplied user ID, role or colour for access decisions (colour and name in awareness are cosmetic).
 4. **Validate every input with Zod**, including tRPC inputs and Hocuspocus stateless messages.
-5. **Persist with the database extension, debounced** (about 2s, max 10s). Load on first connection, unload when the last client leaves.
+5. **Persist with the database extension, debounced** (about 2s, max 10s); flush pending stores on graceful shutdown. Load on first connection, unload when the last client leaves.
 6. **No hardcoded colours or radii.** Use design tokens from `DESIGN.md` and shadcn components. No new UI library.
 7. **Never edit generated files by hand:** `src/server/db/auth-schema.ts` and applied migrations in `drizzle/` (regenerate instead).
 8. **Secrets** live in `.env` (never committed); keep `.env.example` in sync with `src/env.ts`.

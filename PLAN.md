@@ -23,21 +23,21 @@ Google sign-in, workspaces with invite links and roles, a nested page tree, a No
 
 - Drizzle schema (`workspaces`, `workspace_members`, `pages`, `page_documents`), migrations, Better Auth with Google, generated auth schema.
 - `src/domain/permissions` with tests first.
-- tRPC: create and list workspaces, get workspace, join by invite code, list members, change role, remove member, regenerate invite code.
+- tRPC: create and list workspaces, get workspace (invite code returned only to owners), join by invite code, list members, change role, remove member, regenerate invite code.
 - Pages: login, workspace list, `/join/[code]`, members dialog.
 - Done when: sign in, create a workspace, join it from a second account, owner changes a role.
 
 ## M2: Page tree
 
 - `src/domain/tree` and `ordering` with tests first.
-- tRPC: create, rename, set icon, move, soft-delete page (cascading to descendants), list tree.
-- Sidebar with nested tree, create, rename, move, delete with undo toast, quick find (Cmd/Ctrl+K).
-- Done when: the tree behaves correctly for two users, with the `tree:changed` refresh stubbed until M3.
+- tRPC: create, rename, set icon, move, soft-delete page (cascading to descendants), restore (requires a live parent; appends at the end), list tree. Tree mutations run in transactions with a workspace-scoped row lock; `tree:changed` is sent after commit.
+- Sidebar with nested tree, create, rename, move, delete with undo toast (restores deleted IDs root-first), quick find (Cmd/Ctrl+K). It refreshes via `tree:changed`.
+- Done when: the tree behaves correctly for two users and the sidebar refreshes via `tree:changed`.
 
 ## M3: Collaborative editing
 
-- Write the integration tests from `ARCHITECTURE.md` first (convergence, persistence across restart, viewer read-only, rejection of non-members and deleted pages, member removal closes connections).
-- Hocuspocus `onAuthenticate`, database persistence, `workspace:` documents kept ephemeral, `tree:changed` notifications.
+- Write the integration tests from `ARCHITECTURE.md` first (convergence, persistence across restart, viewer read-only, rejection of non-members and deleted pages, access revocation closes connections, pending stores flushed on shutdown).
+- Hocuspocus `onAuthenticate`, database persistence, `workspace:` documents kept ephemeral, `tree:changed` notifications, closing underlying WebSockets when membership or role changes, a workspace is deleted, or pages are soft-deleted.
 - Page route with BlockNote bound to the Y.Doc (collaboration option), viewer read-only mode.
 - Done when: two browsers edit the same page live and all integration tests pass.
 
