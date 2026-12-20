@@ -21,6 +21,11 @@ function isInvalidInviteError(error: unknown): boolean {
   return code === "NOT_FOUND" || code === "BAD_REQUEST";
 }
 
+function isUnauthorizedError(error: unknown): boolean {
+  if (!isTRPCClientError(error)) return false;
+  return error.data?.code === "UNAUTHORIZED";
+}
+
 export function JoinWorkspaceClient({ code }: { code: string }) {
   const router = useRouter();
   const trpc = useTRPC();
@@ -43,6 +48,7 @@ export function JoinWorkspaceClient({ code }: { code: string }) {
   const error = joinMutation.error;
   const hasError = error != null;
   const invalidInvite = hasError && isInvalidInviteError(error);
+  const unauthorized = hasError && isUnauthorizedError(error);
 
   return (
     <main className="flex flex-1 items-center justify-center p-4">
@@ -51,21 +57,37 @@ export function JoinWorkspaceClient({ code }: { code: string }) {
           <CardTitle className="text-xl font-medium">
             {!hasError
               ? "Joining workspace"
-              : invalidInvite
-                ? "Invalid invite link"
-                : "Couldn't join workspace"}
+              : unauthorized
+                ? "Sign in again"
+                : invalidInvite
+                  ? "Invalid invite link"
+                  : "Couldn't join workspace"}
           </CardTitle>
           <CardDescription>
             {!hasError
               ? "Adding you to the workspace"
-              : invalidInvite
-                ? "That invite link is invalid or no longer exists"
-                : "Check your connection and try again"}
+              : unauthorized
+                ? "Your session has ended. Sign in to join this workspace"
+                : invalidInvite
+                  ? "That invite link is invalid or no longer exists"
+                  : "Check your connection and try again"}
           </CardDescription>
         </CardHeader>
         {hasError && (
           <CardContent className="flex flex-wrap gap-2">
-            {invalidInvite ? (
+            {unauthorized ? (
+              <Button
+                render={
+                  <Link
+                    href={`/login?next=${encodeURIComponent(`/join/${code}`)}`}
+                  >
+                    Sign in
+                  </Link>
+                }
+                nativeButton={false}
+                className="h-10 rounded-full"
+              />
+            ) : invalidInvite ? (
               <Button
                 render={<Link href="/workspaces">View my workspaces</Link>}
                 nativeButton={false}

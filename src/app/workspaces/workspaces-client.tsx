@@ -29,6 +29,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { WorkspaceRoleValue } from "@/shared/schemas";
+
+const roleLabels: Record<WorkspaceRoleValue, string> = {
+  owner: "Owner",
+  editor: "Editor",
+  viewer: "Viewer",
+};
 
 interface WorkspacesClientProps {
   userName: string;
@@ -172,7 +179,7 @@ export function WorkspacesClient({
                   </CardTitle>
                 </div>
                 <Badge variant="secondary" className="rounded-full">
-                  {workspace.role}
+                  {roleLabels[workspace.role]}
                 </Badge>
               </CardHeader>
               <CardContent className="flex items-center justify-between gap-2">

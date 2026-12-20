@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { isTRPCClientError } from "@trpc/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, RefreshCw, UserMinus, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -45,6 +46,14 @@ function roleLabel(role: string): string {
     : role;
 }
 
+function isLastOwnerError(error: unknown): boolean {
+  if (!isTRPCClientError(error)) return false;
+  return (
+    error.data?.code === "BAD_REQUEST" &&
+    error.message.toLowerCase().includes("at least one owner")
+  );
+}
+
 function getInitials(name: string): string {
   return name
     .split(" ")
@@ -70,7 +79,12 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
         });
         toast.success("Role updated");
       },
-      onError: () => toast.error("Couldn't update that role. Try again"),
+      onError: (error) =>
+        toast.error(
+          isLastOwnerError(error)
+            ? "A workspace needs at least one owner"
+            : "Couldn't update that role. Try again"
+        ),
     })
   );
 
@@ -82,7 +96,12 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
         });
         toast.success("Member removed");
       },
-      onError: () => toast.error("Couldn't remove that member. Try again"),
+      onError: (error) =>
+        toast.error(
+          isLastOwnerError(error)
+            ? "A workspace needs at least one owner"
+            : "Couldn't remove that member. Try again"
+        ),
     })
   );
 
@@ -135,6 +154,8 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
   const inviteCode: string | null = workspace.inviteCode ?? null;
   const isOwner = workspace.role === "owner";
   const canShareInvite = isOwner && inviteCode !== null;
+  const soleOwner =
+    workspace.members.filter((member) => member.role === "owner").length <= 1;
 
   async function handleCopyInvite() {
     if (inviteCode === null) return;
@@ -177,78 +198,97 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
             </DialogHeader>
 
             <div className="space-y-3">
-              {workspace.members.map((member) => (
-                <div
-                  key={member.userId}
-                  className="flex flex-wrap items-center justify-between gap-3"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <Avatar className="size-9">
-                      {member.image && (
-                        <AvatarImage src={member.image} alt={member.name} />
-                      )}
-                      <AvatarFallback>
-                        {getInitials(member.name)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="truncate text-sm font-medium">
-                      {member.name}
-                    </span>
-                  </div>
+              {workspace.members.map((member) => {
+                const memberIsSoleOwner = soleOwner && member.role === "owner";
+                return (
+                  <div
+                    key={member.userId}
+                    className="flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Avatar className="size-9">
+                        {member.image && (
+                          <AvatarImage src={member.image} alt={member.name} />
+                        )}
+                        <AvatarFallback>
+                          {getInitials(member.name)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span className="truncate text-sm font-medium">
+                        {member.name}
+                      </span>
+                    </div>
 
-                  {isOwner ? (
-                    <div className="flex items-center gap-2">
-                      <Select
-                        items={roleItems}
-                        value={member.role}
-                        onValueChange={(value) => {
-                          if (
-                            value === "owner" ||
-                            value === "editor" ||
-                            value === "viewer"
-                          ) {
-                            changeRole.mutate({
+                    {isOwner ? (
+                      <div className="flex items-center gap-2">
+                        <Select
+                          items={roleItems}
+                          value={member.role}
+                          disabled={
+                            memberIsSoleOwner ||
+                            changeRole.isPending ||
+                            removeMember.isPending
+                          }
+                          onValueChange={(value) => {
+                            if (
+                              value === "owner" ||
+                              value === "editor" ||
+                              value === "viewer"
+                            ) {
+                              if (memberIsSoleOwner) return;
+                              changeRole.mutate({
+                                workspaceId,
+                                userId: member.userId,
+                                role: value,
+                              });
+                            }
+                          }}
+                        >
+                          <SelectTrigger
+                            aria-label={`Role for ${member.name}`}
+                            className="h-10 rounded-xl"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="owner">Owner</SelectItem>
+                            <SelectItem value="editor">Editor</SelectItem>
+                            <SelectItem value="viewer">Viewer</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={() =>
+                            removeMember.mutate({
                               workspaceId,
                               userId: member.userId,
-                              role: value,
-                            });
+                            })
                           }
-                        }}
-                      >
-                        <SelectTrigger
-                          aria-label={`Role for ${member.name}`}
-                          className="h-10 rounded-xl"
+                          disabled={
+                            memberIsSoleOwner ||
+                            changeRole.isPending ||
+                            removeMember.isPending
+                          }
+                          aria-label={`Remove ${member.name}`}
+                          title={
+                            memberIsSoleOwner
+                              ? "A workspace needs at least one owner"
+                              : undefined
+                          }
+                          className="size-10 rounded-full"
                         >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="owner">Owner</SelectItem>
-                          <SelectItem value="editor">Editor</SelectItem>
-                          <SelectItem value="viewer">Viewer</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        onClick={() =>
-                          removeMember.mutate({
-                            workspaceId,
-                            userId: member.userId,
-                          })
-                        }
-                        aria-label={`Remove ${member.name}`}
-                        className="size-10 rounded-full"
-                      >
-                        <UserMinus className="size-4" />
-                      </Button>
-                    </div>
-                  ) : (
-                    <span className="text-sm text-muted-foreground">
-                      {roleLabel(member.role)}
-                    </span>
-                  )}
-                </div>
-              ))}
+                          <UserMinus className="size-4" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">
+                        {roleLabel(member.role)}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
             {canShareInvite && (

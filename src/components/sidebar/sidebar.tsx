@@ -203,7 +203,9 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
             },
           },
         });
-        router.push(`/w/${workspaceId}`);
+        if (currentPageId && result.deletedIds.includes(currentPageId)) {
+          router.push(`/w/${workspaceId}`);
+        }
       },
       onError: () => toast.error("Couldn't delete that page. Try again"),
     })
@@ -678,7 +680,7 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
           {pages.map((page) => (
             <CommandItem
               key={page.id}
-              value={page.title}
+              value={`${page.title} ${page.id}`}
               onSelect={() => {
                 setFindOpen(false);
                 router.push(`/w/${workspaceId}/p/${page.id}`);
