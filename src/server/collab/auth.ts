@@ -16,7 +16,10 @@ export interface CollabContext {
 
 function reject(documentName: string, reason: string): never {
   console.warn("[collab] authentication rejected", { documentName, reason });
-  throw new Error(reason);
+  // Hocuspocus surfaces `error.reason` to the client on auth failure.
+  const error = new Error(reason) as Error & { reason: string };
+  error.reason = reason;
+  throw error;
 }
 
 /**

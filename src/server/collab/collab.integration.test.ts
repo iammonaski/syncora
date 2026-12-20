@@ -50,11 +50,24 @@ interface TestServer {
   close: () => Promise<void>;
 }
 
+interface SocketClose {
+  code: number;
+  reason: string;
+}
+
 interface TestClient {
   document: Y.Doc;
   provider: HocuspocusProvider;
   authFailed: Promise<{ reason?: string }>;
+  initialSocket: Promise<WebSocket>;
+  socketCount: () => number;
+  waitForInitialSocketClose: (timeoutMs?: number) => Promise<SocketClose>;
   destroy: () => void;
+}
+
+interface StartServerOptions {
+  debounce?: number;
+  maxDebounce?: number;
 }
 
 const cleanupFns: Array<() => Promise<void> | void> = [];
@@ -150,8 +163,13 @@ function installHocuspocus(instance: Hocuspocus<CollabContext>): void {
   globalWithCollab.syncoraHocuspocus = instance;
 }
 
-async function startServer(): Promise<TestServer> {
-  const hocuspocus = createHocuspocus({ debounce: 50, maxDebounce: 150 });
+async function startServer(
+  options: StartServerOptions = {}
+): Promise<TestServer> {
+  const hocuspocus = createHocuspocus({
+    debounce: options.debounce ?? 50,
+    maxDebounce: options.maxDebounce ?? 150,
+  });
   installHocuspocus(hocuspocus);
 
   const httpServer = createServer();
@@ -176,14 +194,6 @@ async function startServer(): Promise<TestServer> {
   return { url, hocuspocus, collab, close };
 }
 
-function webSocketWithCookie(cookie: string | undefined): unknown {
-  return class CookieWebSocket extends WebSocket {
-    constructor(address: string | URL, protocols?: string | string[]) {
-      super(address, protocols, cookie ? { headers: { cookie } } : undefined);
-    }
-  };
-}
-
 function connectClient(
   serverUrl: string,
   name: string,
@@ -194,20 +204,82 @@ function connectClient(
   const authFailed = new Promise<{ reason?: string }>((resolve) => {
     resolveAuthFailed = resolve;
   });
+
+  const sockets: WebSocket[] = [];
+  const closeInfo = new WeakMap<WebSocket, Promise<SocketClose>>();
+  let resolveInitialSocket: (socket: WebSocket) => void = () => {};
+  const initialSocket = new Promise<WebSocket>((resolve) => {
+    resolveInitialSocket = resolve;
+  });
+
+  class CookieWebSocket extends WebSocket {
+    constructor(address: string | URL, protocols?: string | string[]) {
+      if (cookie) {
+        super(address, protocols, { headers: { cookie } });
+      } else if (protocols !== undefined) {
+        super(address, protocols);
+      } else {
+        super(address);
+      }
+
+      sockets.push(this);
+      const closed = new Promise<SocketClose>((resolve) => {
+        if (this.readyState === WebSocket.CLOSED) {
+          resolve({ code: 1006, reason: "" });
+          return;
+        }
+        this.once("close", (code: number, reason: Buffer) => {
+          resolve({ code, reason: reason.toString() });
+        });
+      });
+      closeInfo.set(this, closed);
+      if (sockets.length === 1) {
+        resolveInitialSocket(this);
+      }
+    }
+  }
+
+  let destroyed = false;
   const provider = new HocuspocusProvider({
     url: serverUrl,
     name,
     document,
-    WebSocketPolyfill: webSocketWithCookie(cookie),
+    WebSocketPolyfill: CookieWebSocket,
     onAuthenticationFailed: (data) => resolveAuthFailed(data),
   });
 
   const destroy = () => {
+    if (destroyed) return;
+    destroyed = true;
     provider.destroy();
     document.destroy();
   };
   cleanupFns.push(destroy);
-  return { document, provider, authFailed, destroy };
+
+  const waitForInitialSocketClose = async (
+    timeoutMs = 5000
+  ): Promise<SocketClose> => {
+    const socket = await withTimeout(
+      initialSocket,
+      timeoutMs,
+      "initial WebSocket"
+    );
+    const closed = closeInfo.get(socket);
+    if (!closed) {
+      throw new Error("Missing close tracking for initial WebSocket");
+    }
+    return withTimeout(closed, timeoutMs, "initial WebSocket close");
+  };
+
+  return {
+    document,
+    provider,
+    authFailed,
+    initialSocket,
+    socketCount: () => sockets.length,
+    waitForInitialSocketClose,
+    destroy,
+  };
 }
 
 function waitForEvent(
@@ -233,7 +305,7 @@ function waitForEvent(
 
 async function waitForSynced(
   provider: HocuspocusProvider,
-  timeoutMs = 5000
+  timeoutMs = 10_000
 ): Promise<void> {
   await waitForCondition(() => provider.synced, timeoutMs);
 }
@@ -250,6 +322,27 @@ async function waitForCondition(
   throw new Error("Timed out waiting for condition");
 }
 
+async function withTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  label: string
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`Timed out waiting for ${label}`)),
+          timeoutMs
+        );
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -260,6 +353,26 @@ async function storedState(pageId: string): Promise<Uint8Array | null> {
     .from(pageDocuments)
     .where(eq(pageDocuments.pageId, pageId));
   return row ? new Uint8Array(row.state) : null;
+}
+
+function decodeContent(state: Uint8Array | null): string {
+  if (!state || state.length === 0) return "";
+  const doc = new Y.Doc();
+  try {
+    Y.applyUpdate(doc, state);
+    return doc.getText("content").toString();
+  } finally {
+    doc.destroy();
+  }
+}
+
+async function pageUpdatedAt(pageId: string): Promise<Date> {
+  const [row] = await db
+    .select({ updatedAt: pages.updatedAt })
+    .from(pages)
+    .where(eq(pages.id, pageId));
+  if (!row) throw new Error("page row missing");
+  return row.updatedAt;
 }
 
 async function createCaller(cookie: string) {
@@ -365,6 +478,58 @@ describe("Hocuspocus collaboration server (Postgres integration)", () => {
     );
   });
 
+  it("flushes pending content when the server shuts down immediately after an edit", async () => {
+    const fx = await createFixture();
+    const server1 = await startServer({
+      debounce: 60_000,
+      maxDebounce: 60_000,
+    });
+    const documentName = pageDocumentName(fx.pageId);
+
+    const client = connectClient(server1.url, documentName, fx.editorCookie);
+    await waitForSynced(client.provider);
+    client.document.getText("content").insert(0, "saved on shutdown");
+
+    // Make sure the server applied the edit, but the debounced store is still
+    // pending and nothing has been written to Postgres yet.
+    await waitForCondition(
+      () =>
+        server1.hocuspocus.documents
+          .get(documentName)
+          ?.getText("content")
+          .toString() === "saved on shutdown"
+    );
+    expect(await storedState(fx.pageId)).toBeNull();
+
+    const socketClose = client.waitForInitialSocketClose();
+    await server1.close();
+    expect(await socketClose).toEqual({
+      code: 1001,
+      reason: "server-shutdown",
+    });
+    client.destroy();
+
+    expect(decodeContent(await storedState(fx.pageId))).toBe(
+      "saved on shutdown"
+    );
+
+    const server2 = await startServer();
+    const reconnected = connectClient(
+      server2.url,
+      documentName,
+      fx.editorCookie
+    );
+    await waitForSynced(reconnected.provider);
+    await waitForCondition(
+      () =>
+        reconnected.document.getText("content").toString() ===
+        "saved on shutdown"
+    );
+    expect(reconnected.document.getText("content").toString()).toBe(
+      "saved on shutdown"
+    );
+  });
+
   it("keeps viewers read-only while editors can write", async () => {
     const fx = await createFixture();
     const server = await startServer();
@@ -397,7 +562,21 @@ describe("Hocuspocus collaboration server (Postgres integration)", () => {
     expect(editor.document.getText("content").toString()).toBe("from editor");
   });
 
-  it("rejects non-members and deleted pages", async () => {
+  it("rejects connections without a session", async () => {
+    const fx = await createFixture();
+    const server = await startServer();
+
+    const anonymous = connectClient(server.url, pageDocumentName(fx.pageId));
+    const failure = await withTimeout(
+      anonymous.authFailed,
+      5000,
+      "anonymous auth failure"
+    );
+    expect(failure.reason).toBe("unauthorized");
+    expect(anonymous.provider.synced).toBe(false);
+  });
+
+  it("rejects non-members and closes connections when a page is soft-deleted", async () => {
     const fx = await createFixture();
     const server = await startServer();
 
@@ -406,57 +585,194 @@ describe("Hocuspocus collaboration server (Postgres integration)", () => {
       pageDocumentName(fx.pageId),
       fx.outsiderCookie
     );
-    await outsider.authFailed;
+    const outsiderFailure = await withTimeout(
+      outsider.authFailed,
+      5000,
+      "outsider auth failure"
+    );
+    expect(outsiderFailure.reason).toBe("not-a-member");
     expect(outsider.provider.synced).toBe(false);
 
-    const editor = connectClient(
+    const owner = connectClient(
       server.url,
       pageDocumentName(fx.pageId),
       fx.ownerCookie
     );
-    await waitForSynced(editor.provider);
+    await waitForSynced(owner.provider);
 
-    await db
-      .update(pages)
-      .set({ deletedAt: new Date() })
+    const socketClose = owner.waitForInitialSocketClose();
+    const caller = await createCaller(fx.ownerCookie);
+    await caller.pages.delete({ pageId: fx.pageId });
+    expect(await socketClose).toEqual({
+      code: 4404,
+      reason: "page-deleted",
+    });
+    await waitForCondition(() => !owner.provider.synced);
+
+    const [deletedPage] = await db
+      .select({ deletedAt: pages.deletedAt })
+      .from(pages)
       .where(eq(pages.id, fx.pageId));
+    expect(deletedPage?.deletedAt).not.toBeNull();
 
     const deletedPageClient = connectClient(
       server.url,
       pageDocumentName(fx.pageId),
       fx.editorCookie
     );
-    await deletedPageClient.authFailed;
+    const deletedFailure = await withTimeout(
+      deletedPageClient.authFailed,
+      5000,
+      "deleted page auth failure"
+    );
+    expect(deletedFailure.reason).toBe("page-unavailable");
     expect(deletedPageClient.provider.synced).toBe(false);
   });
 
-  it("closes open connections when a member is removed", async () => {
+  it("closes the open WebSocket and rejects later edits when a member is removed", async () => {
     const fx = await createFixture();
     const server = await startServer();
+    const documentName = pageDocumentName(fx.pageId);
 
-    const editor = connectClient(
-      server.url,
-      pageDocumentName(fx.pageId),
-      fx.editorCookie
+    const observer = connectClient(server.url, documentName, fx.ownerCookie);
+    const editor = connectClient(server.url, documentName, fx.editorCookie);
+    await Promise.all([
+      waitForSynced(observer.provider),
+      waitForSynced(editor.provider),
+    ]);
+
+    editor.document.getText("content").insert(0, "before removal");
+    await waitForCondition(
+      () => observer.document.getText("content").toString() === "before removal"
     );
-    await waitForSynced(editor.provider);
+    await waitForCondition(
+      async () =>
+        decodeContent(await storedState(fx.pageId)) === "before removal"
+    );
 
+    const socketClose = editor.waitForInitialSocketClose();
     const caller = await createCaller(fx.ownerCookie);
     await caller.workspaces.removeMember({
       workspaceId: fx.workspaceId,
       userId: fx.editorId,
     });
 
+    expect(await socketClose).toEqual({
+      code: 4403,
+      reason: "access-changed",
+    });
     await waitForCondition(() => !editor.provider.synced);
+
+    // Even if the revoked client reconnects and attempts to flush an edit, it
+    // must neither be applied to the document nor persisted.
+    editor.document.getText("content").insert(0, "after removal ");
+    await withTimeout(editor.authFailed, 5000, "revoked client auth failure");
+    await delay(250);
+
+    expect(observer.document.getText("content").toString()).toBe(
+      "before removal"
+    );
+    expect(decodeContent(await storedState(fx.pageId))).toBe("before removal");
   });
 
-  it("never persists workspace documents", async () => {
+  it("revokes an editor's connection when changed to viewer and rejects later writes", async () => {
+    const fx = await createFixture();
+    const server = await startServer();
+    const documentName = pageDocumentName(fx.pageId);
+
+    const observer = connectClient(server.url, documentName, fx.ownerCookie);
+    const editor = connectClient(server.url, documentName, fx.editorCookie);
+    await Promise.all([
+      waitForSynced(observer.provider),
+      waitForSynced(editor.provider),
+    ]);
+    expect(editor.provider.authorizedScope).toBe("read-write");
+
+    editor.document.getText("content").insert(0, "allowed");
+    await waitForCondition(
+      () => observer.document.getText("content").toString() === "allowed"
+    );
+    await waitForCondition(
+      async () => decodeContent(await storedState(fx.pageId)) === "allowed"
+    );
+
+    const socketClose = editor.waitForInitialSocketClose();
+    const caller = await createCaller(fx.ownerCookie);
+    await caller.workspaces.changeMemberRole({
+      workspaceId: fx.workspaceId,
+      userId: fx.editorId,
+      role: "viewer",
+    });
+
+    expect(await socketClose).toEqual({
+      code: 4403,
+      reason: "access-changed",
+    });
+
+    // The provider reconnects and is authenticated as a read-only viewer.
+    await waitForCondition(
+      () =>
+        editor.provider.synced &&
+        editor.provider.authorizedScope === "readonly",
+      8000
+    );
+    expect(editor.socketCount()).toBeGreaterThan(1);
+
+    editor.document.getText("content").insert(0, "rejected ");
+    await delay(250);
+
+    expect(observer.document.getText("content").toString()).toBe("allowed");
+    expect(decodeContent(await storedState(fx.pageId))).toBe("allowed");
+  });
+
+  it("closes open connections when a workspace is deleted", async () => {
     const fx = await createFixture();
     const server = await startServer();
 
+    const client = connectClient(
+      server.url,
+      pageDocumentName(fx.pageId),
+      fx.ownerCookie
+    );
+    await waitForSynced(client.provider);
+
+    const socketClose = client.waitForInitialSocketClose();
+    const caller = await createCaller(fx.ownerCookie);
+    await caller.workspaces.delete({ workspaceId: fx.workspaceId });
+
+    expect(await socketClose).toEqual({
+      code: 4403,
+      reason: "workspace-deleted",
+    });
+    await waitForCondition(() => !client.provider.synced);
+  });
+
+  it("rejects non-members and never persists workspace documents", async () => {
+    const fx = await createFixture();
+    const server = await startServer();
+    const documentName = workspaceDocumentName(fx.workspaceId);
+
+    const outsider = connectClient(server.url, documentName, fx.outsiderCookie);
+    const outsiderFailure = await withTimeout(
+      outsider.authFailed,
+      5000,
+      "workspace outsider auth failure"
+    );
+    expect(outsiderFailure.reason).toBe("not-a-member");
+    expect(outsider.provider.synced).toBe(false);
+
+    const anonymous = connectClient(server.url, documentName);
+    const anonymousFailure = await withTimeout(
+      anonymous.authFailed,
+      5000,
+      "workspace anonymous auth failure"
+    );
+    expect(anonymousFailure.reason).toBe("unauthorized");
+    expect(anonymous.provider.synced).toBe(false);
+
     const workspaceClient = connectClient(
       server.url,
-      workspaceDocumentName(fx.workspaceId),
+      documentName,
       fx.editorCookie
     );
     await waitForSynced(workspaceClient.provider);
@@ -511,7 +827,30 @@ describe("Hocuspocus collaboration server (Postgres integration)", () => {
     });
   });
 
-  it("broadcasts tree:changed after a tree mutation", async () => {
+  it("bumps pages.updated_at when content is stored", async () => {
+    const fx = await createFixture();
+    const server = await startServer();
+    const before = await pageUpdatedAt(fx.pageId);
+
+    await delay(20);
+    const client = connectClient(
+      server.url,
+      pageDocumentName(fx.pageId),
+      fx.editorCookie
+    );
+    await waitForSynced(client.provider);
+    client.document.getText("content").insert(0, "touch updated_at");
+
+    await waitForCondition(
+      async () =>
+        decodeContent(await storedState(fx.pageId)) === "touch updated_at"
+    );
+
+    const after = await pageUpdatedAt(fx.pageId);
+    expect(after.getTime()).toBeGreaterThan(before.getTime());
+  });
+
+  it("broadcasts tree:changed after tree mutations", async () => {
     const fx = await createFixture();
     const server = await startServer();
 
@@ -522,14 +861,36 @@ describe("Hocuspocus collaboration server (Postgres integration)", () => {
     );
     await waitForSynced(workspaceClient.provider);
 
-    const stateless = waitForEvent(workspaceClient.provider, "stateless");
     const caller = await createCaller(fx.ownerCookie);
-    await caller.pages.rename({ pageId: fx.pageId, title: "Renamed" });
+    const expectTreeChanged = async (mutate: () => Promise<unknown>) => {
+      const stateless = waitForEvent(workspaceClient.provider, "stateless");
+      await mutate();
+      const message = await stateless;
+      expect(JSON.parse(message.payload ?? "{}")).toEqual({
+        type: "tree:changed",
+        workspaceId: fx.workspaceId,
+      });
+    };
 
-    const message = await stateless;
-    expect(JSON.parse(message.payload ?? "{}")).toEqual({
-      type: "tree:changed",
-      workspaceId: fx.workspaceId,
+    await expectTreeChanged(() =>
+      caller.pages.rename({ pageId: fx.pageId, title: "Renamed" })
+    );
+
+    let childId = "";
+    await expectTreeChanged(async () => {
+      const created = await caller.pages.create({
+        workspaceId: fx.workspaceId,
+        title: "Child page",
+      });
+      childId = created.id;
     });
+    await expectTreeChanged(() =>
+      caller.pages.move({
+        pageId: childId,
+        parentId: null,
+        afterId: fx.pageId,
+      })
+    );
+    await expectTreeChanged(() => caller.pages.delete({ pageId: childId }));
   });
 });

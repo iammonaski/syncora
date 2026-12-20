@@ -1,10 +1,13 @@
 import type { IncomingMessage, Server as HttpServer } from "node:http";
-import { WebSocketServer, type WebSocket, type RawData } from "ws";
+import { WebSocket, WebSocketServer, type RawData } from "ws";
 import type { Hocuspocus } from "@hocuspocus/server";
 import type { CollabContext } from "./auth";
-import { getHocuspocus } from "./hocuspocus";
+import { destroyHocuspocus, getHocuspocus } from "./hocuspocus";
 
 export const COLLAB_PATH = "/collab";
+
+/** How long to wait for WebSocket close handshakes before terminating. */
+const SOCKET_CLOSE_GRACE_MS = 1_000;
 
 function toRequest(req: IncomingMessage): Request {
   const headers = new Headers();
@@ -40,6 +43,66 @@ function getPathname(req: IncomingMessage): string | null {
   } catch {
     return null;
   }
+}
+
+async function closeWebSocketServer(wss: WebSocketServer): Promise<void> {
+  for (const client of wss.clients) {
+    try {
+      if (
+        client.readyState === WebSocket.OPEN ||
+        client.readyState === WebSocket.CONNECTING
+      ) {
+        client.close(1001, "server-shutdown");
+      }
+    } catch (error) {
+      console.error("[collab] failed to close WebSocket client", error);
+      try {
+        client.terminate();
+      } catch (terminateError) {
+        console.error(
+          "[collab] failed to terminate WebSocket client",
+          terminateError
+        );
+      }
+    }
+  }
+
+  await new Promise<void>((resolve) => {
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      resolve();
+    };
+
+    const timer = setTimeout(() => {
+      console.warn("[collab] terminating lingering WebSocket clients");
+      for (const client of wss.clients) {
+        try {
+          client.terminate();
+        } catch (error) {
+          console.error(
+            "[collab] failed to terminate lingering WebSocket client",
+            error
+          );
+        }
+      }
+      finish();
+    }, SOCKET_CLOSE_GRACE_MS);
+
+    try {
+      wss.close((error) => {
+        if (error) {
+          console.error("[collab] failed to close WebSocket server", error);
+        }
+        finish();
+      });
+    } catch (error) {
+      console.error("[collab] failed to close WebSocket server", error);
+      finish();
+    }
+  });
 }
 
 export interface CollaborationServer {
@@ -94,14 +157,43 @@ export function attachCollaboration(
     });
   });
 
+  let closePromise: Promise<void> | undefined;
+
   return {
     wss,
-    close: async () => {
-      httpServer.off("upgrade", onUpgrade);
-      for (const client of wss.clients) {
-        client.terminate();
-      }
-      await new Promise<void>((resolve) => wss.close(() => resolve()));
+    close: () => {
+      closePromise ??= (async () => {
+        httpServer.off("upgrade", onUpgrade);
+
+        let failure: unknown;
+        try {
+          // Closes connections, flushes pending stores, unloads documents and
+          // runs destroy hooks. Hocuspocus does not close the underlying ws
+          // sockets, so close those afterwards.
+          await destroyHocuspocus(hocuspocus);
+        } catch (error) {
+          failure = error;
+          console.error(
+            "[collab] failed to flush documents during shutdown",
+            error
+          );
+        }
+
+        try {
+          await closeWebSocketServer(wss);
+        } catch (error) {
+          failure ??= error;
+          console.error(
+            "[collab] failed to close WebSocket server during shutdown",
+            error
+          );
+        }
+
+        if (failure !== undefined) {
+          throw failure;
+        }
+      })();
+      return closePromise;
     },
   };
 }

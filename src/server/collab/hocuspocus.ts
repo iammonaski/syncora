@@ -13,6 +13,38 @@ export interface HocuspocusOptions {
   maxDebounce?: number;
 }
 
+/** Upper bound for flushing and unloading all documents during shutdown. */
+export const HOCUSPOCUS_SHUTDOWN_TIMEOUT_MS = 8_000;
+
+/**
+ * Shut down Hocuspocus: close connections, flush pending debounced stores,
+ * unload all documents and run destroy hooks. Bounded so a stuck store cannot
+ * block process shutdown forever. `Hocuspocus.destroy()` is idempotent, so a
+ * later direct `destroy()` call shares the same promise.
+ */
+export async function destroyHocuspocus(
+  instance: Hocuspocus<CollabContext>,
+  timeoutMs: number = HOCUSPOCUS_SHUTDOWN_TIMEOUT_MS
+): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      instance.destroy(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(
+            new Error(
+              `Timed out flushing collaboration documents after ${timeoutMs}ms`
+            )
+          );
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 /**
  * Create a configured Hocuspocus server instance with authentication and
  * debounced Postgres persistence. `workspace:` documents are never persisted.
