@@ -23,6 +23,11 @@ import {
 import type { WorkspaceRoleValue } from "@/shared/schemas";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
 import {
+  closePageConnections,
+  getHocuspocus,
+  notifyTreeChanged,
+} from "@/server/collab";
+import {
   createPageSchema,
   deletePageSchema,
   listPagesSchema,
@@ -64,8 +69,13 @@ async function requirePageAccess(
   if (!page || page.deletedAt !== null) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Page not found" });
   }
-  await requirePermission(db, page.workspaceId, userId, permission);
-  return page;
+  const role = await requirePermission(
+    db,
+    page.workspaceId,
+    userId,
+    permission
+  );
+  return { page, role };
 }
 
 export const pagesRouter = createTRPCRouter({
@@ -94,7 +104,7 @@ export const pagesRouter = createTRPCRouter({
   get: protectedProcedure
     .input(renamePageSchema.pick({ pageId: true }))
     .query(async ({ ctx, input }) => {
-      const page = await requirePageAccess(
+      const { page, role } = await requirePageAccess(
         ctx.db,
         input.pageId,
         ctx.user.id,
@@ -120,6 +130,7 @@ export const pagesRouter = createTRPCRouter({
         position: page.position,
         createdAt: page.createdAt.toISOString(),
         updatedAt: page.updatedAt.toISOString(),
+        role,
         breadcrumbs: breadcrumbs.map((crumb) => ({
           id: crumb.id,
           title: crumb.title,
@@ -174,6 +185,7 @@ export const pagesRouter = createTRPCRouter({
           message: "Failed to create page",
         });
       }
+      notifyTreeChanged(input.workspaceId, getHocuspocus());
       return {
         id: created.id,
         workspaceId: created.workspaceId,
@@ -189,29 +201,41 @@ export const pagesRouter = createTRPCRouter({
   rename: protectedProcedure
     .input(renamePageSchema)
     .mutation(async ({ ctx, input }) => {
-      await requirePageAccess(ctx.db, input.pageId, ctx.user.id, "pages:write");
+      const { page } = await requirePageAccess(
+        ctx.db,
+        input.pageId,
+        ctx.user.id,
+        "pages:write"
+      );
       const updated = await updatePageTitle(ctx.db, input.pageId, input.title);
       if (!updated) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Page not found" });
       }
+      notifyTreeChanged(page.workspaceId, getHocuspocus());
       return { id: updated.id, title: updated.title };
     }),
 
   setIcon: protectedProcedure
     .input(setPageIconSchema)
     .mutation(async ({ ctx, input }) => {
-      await requirePageAccess(ctx.db, input.pageId, ctx.user.id, "pages:write");
+      const { page } = await requirePageAccess(
+        ctx.db,
+        input.pageId,
+        ctx.user.id,
+        "pages:write"
+      );
       const updated = await updatePageIcon(ctx.db, input.pageId, input.icon);
       if (!updated) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Page not found" });
       }
+      notifyTreeChanged(page.workspaceId, getHocuspocus());
       return { id: updated.id, icon: updated.icon };
     }),
 
   move: protectedProcedure
     .input(movePageSchema)
     .mutation(async ({ ctx, input }) => {
-      const page = await requirePageAccess(
+      const { page } = await requirePageAccess(
         ctx.db,
         input.pageId,
         ctx.user.id,
@@ -284,6 +308,7 @@ export const pagesRouter = createTRPCRouter({
       if (!updated) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Page not found" });
       }
+      notifyTreeChanged(page.workspaceId, getHocuspocus());
       return {
         id: updated.id,
         parentId: updated.parentId,
@@ -294,7 +319,7 @@ export const pagesRouter = createTRPCRouter({
   delete: protectedProcedure
     .input(deletePageSchema)
     .mutation(async ({ ctx, input }) => {
-      const page = await requirePageAccess(
+      const { page } = await requirePageAccess(
         ctx.db,
         input.pageId,
         ctx.user.id,
@@ -309,8 +334,12 @@ export const pagesRouter = createTRPCRouter({
         icon: row.icon,
       }));
       const descendantIds = getDescendantIds(treePages, page.id);
-      await softDeletePages(ctx.db, [page.id, ...descendantIds]);
-      return { deletedIds: [page.id, ...descendantIds] };
+      const deletedIds = [page.id, ...descendantIds];
+      await softDeletePages(ctx.db, deletedIds);
+      const hocuspocus = getHocuspocus();
+      closePageConnections(deletedIds, hocuspocus);
+      notifyTreeChanged(page.workspaceId, hocuspocus);
+      return { deletedIds };
     }),
 
   restore: protectedProcedure
@@ -330,6 +359,7 @@ export const pagesRouter = createTRPCRouter({
       if (!restored) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Page not found" });
       }
+      notifyTreeChanged(page.workspaceId, getHocuspocus());
       return { id: restored.id, deletedAt: null };
     }),
 });

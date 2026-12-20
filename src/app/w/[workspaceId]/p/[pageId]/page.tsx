@@ -26,7 +26,12 @@ async function PageGate({
     <div className="flex min-h-0 flex-1">
       <Sidebar workspaceId={workspaceId} />
       <div className="min-w-0 flex-1">
-        <PageClient workspaceId={workspaceId} pageId={pageId} />
+        <PageClient
+          workspaceId={workspaceId}
+          pageId={pageId}
+          userId={session.user.id}
+          userName={session.user.name}
+        />
       </div>
     </div>
   );

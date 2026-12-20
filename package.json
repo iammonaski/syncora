@@ -12,16 +12,21 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "echo \"Playwright e2e tests not configured yet (M6)\"",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "auth:generate": "bunx @better-auth/cli@latest generate --config src/server/auth.ts --output src/server/db/auth-schema.ts --yes"
+    "auth:generate": "bunx @better-auth/cli@latest generate --config src/server/auth.ts --output src/server/db/auth-schema.ts --yes",
+    "prepare": "husky"
   },
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@blocknote/core": "^0.58.0",
+    "@blocknote/react": "^0.58.0",
+    "@blocknote/shadcn": "^0.58.0",
     "@hocuspocus/extension-database": "^4.11.0",
     "@hocuspocus/provider": "^4.11.0",
     "@hocuspocus/server": "^4.11.0",
@@ -47,6 +52,7 @@
     "tw-animate-css": "^1.5.0",
     "ws": "^8.23.4",
     "y-indexeddb": "^9.0.12",
+    "y-prosemirror": "^1.3.7",
     "yjs": "^13.6.33",
     "zod": "^4.6.7"
   },
@@ -60,6 +66,7 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "husky": "^9.1.7",
     "prettier": "^3.10.3",
     "tailwindcss": "4.3.3",
     "tsup": "^9.0.0",

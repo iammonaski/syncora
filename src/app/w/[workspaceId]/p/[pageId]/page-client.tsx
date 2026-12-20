@@ -1,30 +1,47 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useTRPC } from "@/client/trpc";
 import { Skeleton } from "@/components/ui/skeleton";
 
+const CollabEditor = dynamic(
+  () =>
+    import("@/components/editor/collab-editor").then((mod) => mod.CollabEditor),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="min-h-64 rounded-2xl" />,
+  }
+);
+
 interface PageData {
   id: string;
+  workspaceId: string;
   title: string;
   icon: string | null;
+  role: "owner" | "editor" | "viewer";
   breadcrumbs: { id: string; title: string; icon: string | null }[];
 }
 
-function PageEditor({
+function PageBody({
   workspaceId,
   pageId,
   page,
+  userId,
+  userName,
 }: {
   workspaceId: string;
   pageId: string;
   page: PageData;
+  userId: string;
+  userName: string;
 }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const [title, setTitle] = useState(page.title);
+  const canEdit = page.role !== "viewer";
 
   const renamePage = useMutation(
     trpc.pages.rename.mutationOptions({
@@ -51,16 +68,27 @@ function PageEditor({
         ))}
       </nav>
 
+      {!canEdit && (
+        <p
+          role="status"
+          className="rounded-xl border border-border bg-muted px-3 py-2 text-sm text-muted-foreground"
+        >
+          You have view-only access
+        </p>
+      )}
+
       <div className="flex items-start gap-3">
         <span className="text-4xl" aria-hidden="true">
           {page.icon ?? "📄"}
         </span>
         <input
           aria-label="Page title"
+          readOnly={!canEdit}
           className="w-full bg-transparent text-[40px] font-medium leading-tight outline-none"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           onBlur={() => {
+            if (!canEdit) return;
             const trimmed = title.trim();
             if (trimmed && trimmed !== page.title) {
               renamePage.mutate({ pageId, title: trimmed });
@@ -69,9 +97,12 @@ function PageEditor({
         />
       </div>
 
-      <p className="text-sm text-muted-foreground">
-        The collaborative editor arrives in the next milestone.
-      </p>
+      <CollabEditor
+        pageId={pageId}
+        userId={userId}
+        userName={userName}
+        editable={canEdit}
+      />
     </article>
   );
 }
@@ -79,9 +110,13 @@ function PageEditor({
 export function PageClient({
   workspaceId,
   pageId,
+  userId,
+  userName,
 }: {
   workspaceId: string;
   pageId: string;
+  userId: string;
+  userName: string;
 }) {
   const trpc = useTRPC();
   const pageQuery = useQuery(trpc.pages.get.queryOptions({ pageId }));
@@ -107,11 +142,13 @@ export function PageClient({
   }
 
   return (
-    <PageEditor
+    <PageBody
       key={pageQuery.data.id}
       workspaceId={workspaceId}
       pageId={pageId}
       page={pageQuery.data}
+      userId={userId}
+      userName={userName}
     />
   );
 }

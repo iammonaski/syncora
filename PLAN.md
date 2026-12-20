@@ -2,51 +2,63 @@
 
 Work one milestone at a time. Each milestone ends with `bun run check` passing and a short note of what was verified. Do not start the next one until the current one is reviewed.
 
+## v1 scope
+
+Google sign-in, workspaces with invite links and roles, a nested page tree, a Notion-style block editor with live multi-user editing, named cursors and presence, comments, offline editing that syncs on reconnect, quick find by title, soft delete.
+
+**Out of v1 (do not build):** voice and video, file or image uploads, per-page sharing, version history, full-text search, templates, databases/tables-as-views, public pages, email notifications, mobile apps.
+
+**v2:** voice and video calling in the workspace (LiveKit or similar, not raw WebRTC), then version history and per-page sharing.
+
 ## M0: Scaffold and deploy
 
 - Create the Next.js app (see `DESIGN.md` setup), strict TypeScript, ESLint, Prettier.
 - Add `bun run check`, Vitest, and a GitHub Actions workflow that runs it (bun install with a frozen lockfile).
-- Add `server.ts` (Next.js + Socket.IO), `tsup` build, `src/env.ts` with Zod, `.env.example`, `.nvmrc`, `engines`, `packageManager`.
-- Deploy a "hello world" with one Socket.IO echo to Render, with Neon connected.
-- Done when: the deployed URL loads, a socket connects, CI is green.
+- Add `server.ts` (Next.js + Hocuspocus on `/collab` through `ws`, with upgrade handling that touches only `/collab`), `tsup` build, `src/env.ts` with Zod, `.env.example`, `.nvmrc`, `engines`, `packageManager`.
+- A throwaway test page: two browser tabs bound to one Y.Text through `HocuspocusProvider` stay in sync.
+- Deploy to Render with Neon connected.
+- Done when: the deployed URL loads, two tabs sync the test text, CI is green.
 
-## M1: Auth and boards
+## M1: Auth, workspaces, members
 
-- Drizzle schema (`boards`, `board_members`, `tasks`, `board_events`), migrations, Better Auth with Google, generated auth schema.
-- tRPC routers: create board, list my boards, get board, join by invite code.
-- Pages: login, my boards, invite link (`/join/[code]`).
-- Done when: sign in with Google, create a board, and join it from a second account.
+- Drizzle schema (`workspaces`, `workspace_members`, `pages`, `page_documents`), migrations, Better Auth with Google, generated auth schema.
+- `src/domain/permissions` with tests first.
+- tRPC: create and list workspaces, get workspace, join by invite code, list members, change role, remove member, regenerate invite code.
+- Pages: login, workspace list, `/join/[code]`, members dialog.
+- Done when: sign in, create a workspace, join it from a second account, owner changes a role.
 
-## M2: Collaboration engine (no UI)
+## M2: Page tree
 
-- Implement `src/engine` against `ports.ts`, with an in-memory fake port.
-- Write all tests listed in `ARCHITECTURE.md` first, then make them pass.
-- Implement `board-repository.ts` with Drizzle/pg and add integration tests against a real Postgres.
-- Done when: all engine tests pass, including concurrency cases on the real database.
+- `src/domain/tree` and `ordering` with tests first.
+- tRPC: create, rename, set icon, move, soft-delete page (cascading to descendants), list tree.
+- Sidebar with nested tree, create, rename, move, delete with undo toast, quick find (Cmd/Ctrl+K).
+- Done when: the tree behaves correctly for two users, with the `tree:changed` refresh stubbed until M3.
 
-## M3: Realtime sync
+## M3: Collaborative editing
 
-- Socket auth from the session cookie, room join with membership check, `board:join` catch-up, `op:submit` with acks, `event:applied` broadcast.
-- Typed events in `src/shared/events.ts`.
-- Done when: two browser tabs on one board see each other's edits live.
+- Write the integration tests from `ARCHITECTURE.md` first (convergence, persistence across restart, viewer read-only, rejection of non-members and deleted pages, member removal closes connections).
+- Hocuspocus `onAuthenticate`, database persistence, `workspace:` documents kept ephemeral, `tree:changed` notifications.
+- Page route with BlockNote bound to the Y.Doc (collaboration option), viewer read-only mode.
+- Done when: two browsers edit the same page live and all integration tests pass.
 
-## M4: Board UI
+## M4: Presence, cursors, offline
 
-- Columns, task cards, task dialog, drag and drop, activity panel, Zustand store with optimistic updates and rollback.
-- Apply `DESIGN.md`.
-- Done when: the full flow works with two users, including conflict dialog and toasts.
+- Awareness with colour and name, cursor labels, header avatars, sidebar presence dots, connection pill, `y-indexeddb` offline persistence.
+- Done when: cursors show for others, going offline and editing then reconnecting merges correctly, and the pill reflects each state.
 
-## M5: Offline and reconnect
+## M5: Comments
 
-- IndexedDB op queue, one-at-a-time replay with rebasing, reconnect catch-up, connection pill.
-- Done when: going offline, editing, and coming back online syncs correctly; killing the connection mid-write never duplicates or loses an op.
+- **Spike first:** confirm the current BlockNote comments API and thread store with a minimal working example, then write a short plan before building.
+- Comments panel, replies, resolve, user lookup through tRPC, viewers cannot comment.
+- Done when: two users comment and reply on selected text, live.
 
-## M6: Presence and polish
+## M6: Polish and tests
 
-- In-memory presence, avatars, remote-change highlight, empty and loading states, accessibility pass.
-- Playwright e2e: two users, same-field conflict, offline edit, reconnect.
+- Emoji icon picker, empty and loading states, access-lost dialog, accessibility pass, dark mode check, share/invite UI polish.
+- Playwright e2e: two users type in the same page and see cursors, viewer cannot edit, offline edit syncs after reconnect.
+- Done when: e2e passes in CI.
 
 ## M7: Ship
 
-- README: what it is, a diagram, how sync works, decisions and trade-offs, how it would scale, screenshots or a short demo.
+- README: what it is, an architecture diagram, why Yjs (and why not CRDTs for the earlier task board idea), authorisation model, decisions and trade-offs, known limitations (title last-write-wins, single instance), how it would scale, screenshots or a short demo.
 - Final deploy check on Render and Neon.

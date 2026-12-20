@@ -1,5 +1,7 @@
 import type { IncomingMessage, Server as HttpServer } from "node:http";
 import { WebSocketServer, type WebSocket, type RawData } from "ws";
+import type { Hocuspocus } from "@hocuspocus/server";
+import type { CollabContext } from "./auth";
 import { getHocuspocus } from "./hocuspocus";
 
 export const COLLAB_PATH = "/collab";
@@ -51,9 +53,9 @@ export interface CollaborationServer {
  * upgrade is left untouched for Next.js.
  */
 export function attachCollaboration(
-  httpServer: HttpServer
+  httpServer: HttpServer,
+  hocuspocus: Hocuspocus<CollabContext> = getHocuspocus()
 ): CollaborationServer {
-  const hocuspocus = getHocuspocus();
   const wss = new WebSocketServer({ noServer: true });
 
   const onUpgrade = (
