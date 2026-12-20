@@ -30,7 +30,7 @@ Google sign-in, workspaces with invite links and roles, a nested page tree, a No
 ## M2: Page tree
 
 - `src/domain/tree` and `ordering` with tests first.
-- tRPC: create, rename, set icon, move, soft-delete page (cascading to descendants), restore (requires a live parent; appends at the end), list tree. Tree mutations run in transactions with a workspace-scoped row lock; `tree:changed` is sent after commit.
+- tRPC: create, rename, set icon, move, soft-delete page (cascading to descendants), restore (requires a live parent; appends at the end; no-op for an already-live page), list tree. Tree mutations run in transactions with a workspace-scoped row lock; `tree:changed` is sent after commit.
 - Sidebar with nested tree, create, rename, move, delete with undo toast (restores deleted IDs root-first), quick find (Cmd/Ctrl+K). It refreshes via `tree:changed`.
 - Done when: the tree behaves correctly for two users and the sidebar refreshes via `tree:changed`.
 

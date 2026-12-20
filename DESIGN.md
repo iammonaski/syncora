@@ -16,14 +16,14 @@ Define everything as CSS variables in `globals.css`, with a dark override. Never
 
 | Token | Light | Use |
 |---|---|---|
-| `--primary` / `--ring` (brand) | `#4F46E5` (dark `#6366F1`) | primary buttons, focus rings, links, selection |
-| `--destructive` / `--conflict` | `#DC2626` (dark `#EF4444`) | errors, destructive actions, conflicts |
-| `--status-done` | `#16A34A` (dark `#22C55E`) | done, "synced" and positive states |
-| `--status-doing` | `#D97706` (dark `#F59E0B`) | doing, reconnecting and offline states |
-| `--status-todo` | `#64748B` (dark `#94A3B8`) | todo |
+| `--primary` / `--ring` (brand) | `#4F46E5` (dark `#6366F1`) | primary buttons, focus rings, links, selection (`--primary-foreground` is `#FFFFFF` in both themes) |
+| `--destructive` | `#DC2626` (dark `#EF4444`) | errors and destructive actions |
+| `--success` | `#16A34A` (dark `#22C55E`) | "synced" and positive states |
+| `--warning` | `#D97706` (dark `#F59E0B`) | reconnecting and offline states |
+| `--accent` | neutral `oklch(0.97 0 0)` (dark `oklch(0.269 0 0)`) | neutral hover/surface, not the brand colour |
 | neutrals | shadcn neutral scale | background, sidebar, card, border, muted |
 
-`--accent` is shadcn's neutral hover/surface token, not the brand colour.
+All of these are registered as Tailwind colour utilities (`bg-primary`, `text-destructive`, `bg-success`, `text-warning`, and so on) in `src/app/globals.css`.
 
 **Presence palette** (assigned per user by hash of ID): `#4F46E5`, `#0EA5E9`, `#14B8A6`, `#84CC16`, `#F59E0B`, `#F43F5E`, `#A855F7`, `#EC4899`. White initials on avatars. Remote cursors and name labels use the user's colour; remote selections use the same colour at about 20% opacity. Check contrast of white text on the lighter colours (lime, amber) and use dark text on them if needed.
 
@@ -68,7 +68,7 @@ Nested rule: inner radius = outer radius minus the padding between them. Never f
 
 ## Accessibility
 
-- Visible focus rings (accent), AA contrast minimum, `prefers-reduced-motion` respected (no cursor fade or transitions then).
+- Visible focus rings (`--ring`, brand), AA contrast minimum, `prefers-reduced-motion` respected (no cursor fade or transitions then).
 - Full keyboard support: Cmd/Ctrl+K quick find, `Esc` closes dialogs and menus, sidebar tree navigable with arrow keys, dialogs trap focus.
 - Presence changes and sync status are announced politely in an `aria-live` region, never per keystroke.
 
