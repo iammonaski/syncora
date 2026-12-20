@@ -2,6 +2,7 @@ import type { IncomingMessage, Server as HttpServer } from "node:http";
 import { WebSocket, WebSocketServer, type RawData } from "ws";
 import type { Hocuspocus } from "@hocuspocus/server";
 import type { CollabContext } from "./auth";
+import { registerClientSocket, unregisterClientSocket } from "./connections";
 import { destroyHocuspocus, getHocuspocus } from "./hocuspocus";
 
 export const COLLAB_PATH = "/collab";
@@ -138,7 +139,9 @@ export function attachCollaboration(
   httpServer.on("upgrade", onUpgrade);
 
   wss.on("connection", (ws: WebSocket, req: IncomingMessage) => {
-    const connection = hocuspocus.handleConnection(ws, toRequest(req));
+    const request = toRequest(req);
+    registerClientSocket(hocuspocus, request, ws);
+    const connection = hocuspocus.handleConnection(ws, request);
 
     ws.on("message", (data: RawData) => {
       connection.handleMessage(toUint8Array(data));
@@ -149,6 +152,7 @@ export function attachCollaboration(
     });
 
     ws.on("close", (code: number, reason: Buffer) => {
+      unregisterClientSocket(hocuspocus, ws);
       connection.handleClose({ code, reason: reason.toString() });
     });
 

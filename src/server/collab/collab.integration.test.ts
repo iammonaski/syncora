@@ -6,7 +6,7 @@ import { HocuspocusProvider } from "@hocuspocus/provider";
 import { inArray, eq } from "drizzle-orm";
 import { WebSocket } from "ws";
 import * as Y from "yjs";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { getEnv } from "@/env";
 import { getDb } from "@/server/db";
 import {
@@ -26,6 +26,7 @@ import {
   type CollabContext,
   type CollaborationServer,
 } from "./index";
+import type { HocuspocusOptions } from "./hocuspocus";
 import { pageDocumentName, workspaceDocumentName } from "@/shared/documents";
 
 const db = getDb();
@@ -68,6 +69,8 @@ interface TestClient {
 interface StartServerOptions {
   debounce?: number;
   maxDebounce?: number;
+  loadDocumentState?: HocuspocusOptions["loadDocumentState"];
+  saveDocumentState?: HocuspocusOptions["saveDocumentState"];
 }
 
 const cleanupFns: Array<() => Promise<void> | void> = [];
@@ -169,6 +172,8 @@ async function startServer(
   const hocuspocus = createHocuspocus({
     debounce: options.debounce ?? 50,
     maxDebounce: options.maxDebounce ?? 150,
+    loadDocumentState: options.loadDocumentState,
+    saveDocumentState: options.saveDocumentState,
   });
   installHocuspocus(hocuspocus);
 
@@ -347,6 +352,22 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+interface Deferred<T> {
+  promise: Promise<T>;
+  resolve: (value: T | PromiseLike<T>) => void;
+  reject: (reason?: unknown) => void;
+}
+
+function deferred<T = void>(): Deferred<T> {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 async function storedState(pageId: string): Promise<Uint8Array | null> {
   const [row] = await db
     .select({ state: pageDocuments.state })
@@ -380,6 +401,39 @@ async function createCaller(cookie: string) {
     headers: new Headers({ cookie }),
   });
   return appRouter.createCaller(ctx);
+}
+
+type Caller = Awaited<ReturnType<typeof createCaller>>;
+
+type PendingRevocationTarget =
+  "member-removed" | "role-changed" | "workspace-deleted" | "page-deleted";
+
+async function revokePendingTarget(
+  target: PendingRevocationTarget,
+  caller: Caller,
+  fx: Fixture
+): Promise<void> {
+  switch (target) {
+    case "member-removed":
+      await caller.workspaces.removeMember({
+        workspaceId: fx.workspaceId,
+        userId: fx.editorId,
+      });
+      break;
+    case "role-changed":
+      await caller.workspaces.changeMemberRole({
+        workspaceId: fx.workspaceId,
+        userId: fx.editorId,
+        role: "viewer",
+      });
+      break;
+    case "workspace-deleted":
+      await caller.workspaces.delete({ workspaceId: fx.workspaceId });
+      break;
+    case "page-deleted":
+      await caller.pages.delete({ pageId: fx.pageId });
+      break;
+  }
 }
 
 afterEach(async () => {
@@ -747,45 +801,197 @@ describe("Hocuspocus collaboration server (Postgres integration)", () => {
     await waitForCondition(() => !client.provider.synced);
   });
 
+  it("deletes a workspace with a pending debounced store without failing or leaking the document", async () => {
+    const fx = await createFixture();
+    const server = await startServer({
+      debounce: 60_000,
+      maxDebounce: 60_000,
+    });
+    const documentName = pageDocumentName(fx.pageId);
+    const errors: unknown[][] = [];
+    const errorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation((...args: unknown[]) => {
+        errors.push(args);
+      });
+
+    let client: TestClient | null = null;
+    try {
+      client = connectClient(server.url, documentName, fx.editorCookie);
+      await waitForSynced(client.provider);
+      client.document.getText("content").insert(0, "pending at deletion");
+      await waitForCondition(
+        () =>
+          server.hocuspocus.documents
+            .get(documentName)
+            ?.getText("content")
+            .toString() === "pending at deletion"
+      );
+      expect(await storedState(fx.pageId)).toBeNull();
+
+      const socketClose = client.waitForInitialSocketClose();
+      const caller = await createCaller(fx.ownerCookie);
+      await caller.workspaces.delete({ workspaceId: fx.workspaceId });
+
+      expect(await socketClose).toEqual({
+        code: 4403,
+        reason: "workspace-deleted",
+      });
+      client.destroy();
+      client = null;
+
+      await waitForCondition(
+        () => !server.hocuspocus.documents.has(documentName),
+        5000
+      );
+      expect(server.hocuspocus.failedStores.has(documentName)).toBe(false);
+      expect(server.hocuspocus.failedStores.size).toBe(0);
+      expect(errors).toEqual([]);
+      expect(await storedState(fx.pageId)).toBeNull();
+    } finally {
+      client?.destroy();
+      errorSpy.mockRestore();
+    }
+  });
+
   it("rejects non-members and never persists workspace documents", async () => {
     const fx = await createFixture();
-    const server = await startServer();
+    const loadSpy = vi.fn(async () => null);
+    const saveSpy = vi.fn(async () => {});
+    const server = await startServer({
+      loadDocumentState: loadSpy,
+      saveDocumentState: saveSpy,
+    });
     const documentName = workspaceDocumentName(fx.workspaceId);
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const outsider = connectClient(server.url, documentName, fx.outsiderCookie);
-    const outsiderFailure = await withTimeout(
-      outsider.authFailed,
-      5000,
-      "workspace outsider auth failure"
-    );
-    expect(outsiderFailure.reason).toBe("not-a-member");
-    expect(outsider.provider.synced).toBe(false);
+    try {
+      const outsider = connectClient(
+        server.url,
+        documentName,
+        fx.outsiderCookie
+      );
+      const outsiderFailure = await withTimeout(
+        outsider.authFailed,
+        5000,
+        "workspace outsider auth failure"
+      );
+      expect(outsiderFailure.reason).toBe("not-a-member");
+      expect(outsider.provider.synced).toBe(false);
 
-    const anonymous = connectClient(server.url, documentName);
-    const anonymousFailure = await withTimeout(
-      anonymous.authFailed,
-      5000,
-      "workspace anonymous auth failure"
-    );
-    expect(anonymousFailure.reason).toBe("unauthorized");
-    expect(anonymous.provider.synced).toBe(false);
+      const anonymous = connectClient(server.url, documentName);
+      const anonymousFailure = await withTimeout(
+        anonymous.authFailed,
+        5000,
+        "workspace anonymous auth failure"
+      );
+      expect(anonymousFailure.reason).toBe("unauthorized");
+      expect(anonymous.provider.synced).toBe(false);
 
-    const workspaceClient = connectClient(
-      server.url,
-      documentName,
-      fx.editorCookie
-    );
-    await waitForSynced(workspaceClient.provider);
+      const workspaceClient = connectClient(
+        server.url,
+        documentName,
+        fx.editorCookie
+      );
+      await waitForSynced(workspaceClient.provider);
 
-    workspaceClient.document.getText("presence").insert(0, "ephemeral");
-    await delay(250);
+      workspaceClient.document.getText("presence").insert(0, "ephemeral");
+      // Wait past the debounce window so a store attempt would have fired.
+      await delay(300);
 
-    const rows = await db
-      .select({ pageId: pageDocuments.pageId })
-      .from(pageDocuments)
-      .where(inArray(pageDocuments.pageId, [fx.pageId, fx.workspaceId]));
-    expect(rows).toEqual([]);
+      expect(loadSpy).not.toHaveBeenCalled();
+      expect(saveSpy).not.toHaveBeenCalled();
+      expect(server.hocuspocus.failedStores.size).toBe(0);
+      const unexpectedErrors = errorSpy.mock.calls.filter(
+        ([source]) => source !== "[onAuthenticate]"
+      );
+      expect(unexpectedErrors).toEqual([]);
+
+      const rows = await db
+        .select({ pageId: pageDocuments.pageId })
+        .from(pageDocuments)
+        .where(inArray(pageDocuments.pageId, [fx.pageId, fx.workspaceId]));
+      expect(rows).toEqual([]);
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
+
+  it.each([
+    [
+      "member removal",
+      "member-removed",
+      { code: 4403, reason: "access-changed" },
+    ],
+    ["role change", "role-changed", { code: 4403, reason: "access-changed" }],
+    [
+      "workspace deletion",
+      "workspace-deleted",
+      { code: 4403, reason: "workspace-deleted" },
+    ],
+    ["page deletion", "page-deleted", { code: 4404, reason: "page-deleted" }],
+  ] as const)(
+    "revokes a pending cold-document load on %s",
+    async (_label, target, expectedClose) => {
+      const fx = await createFixture();
+      const documentName = pageDocumentName(fx.pageId);
+      const loadStarted = deferred<void>();
+      const releaseLoad = deferred<void>();
+      let loadCalls = 0;
+      const server = await startServer({
+        loadDocumentState: async () => {
+          loadCalls += 1;
+          if (loadCalls === 1) {
+            loadStarted.resolve();
+            await releaseLoad.promise;
+          }
+          return null;
+        },
+      });
+
+      let client: TestClient | null = null;
+      try {
+        client = connectClient(server.url, documentName, fx.editorCookie);
+        await withTimeout(
+          loadStarted.promise,
+          5000,
+          "pending cold document load"
+        );
+        expect(server.hocuspocus.loadingDocuments.has(documentName)).toBe(true);
+        expect(client.provider.synced).toBe(false);
+
+        const socketClose = client.waitForInitialSocketClose();
+        const caller = await createCaller(fx.ownerCookie);
+        await revokePendingTarget(target, caller, fx);
+
+        expect(await socketClose).toEqual(expectedClose);
+        client.destroy();
+        client = null;
+
+        releaseLoad.resolve();
+        await waitForCondition(
+          () => !server.hocuspocus.loadingDocuments.has(documentName),
+          5000
+        );
+        await waitForCondition(
+          () => !server.hocuspocus.documents.has(documentName),
+          5000
+        );
+
+        const remainingConnections = Array.from(
+          server.hocuspocus.documents.values()
+        ).flatMap((document) => document.getConnections());
+        expect(
+          remainingConnections.filter(
+            (connection) => connection.context?.userId === fx.editorId
+          )
+        ).toEqual([]);
+      } finally {
+        client?.destroy();
+        releaseLoad.resolve();
+      }
+    }
+  );
 
   it("merges offline edits after reconnect", async () => {
     const fx = await createFixture();

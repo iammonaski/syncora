@@ -1,5 +1,9 @@
 import { Database as DatabaseExtension } from "@hocuspocus/extension-database";
-import { Hocuspocus } from "@hocuspocus/server";
+import {
+  Hocuspocus,
+  type onLoadDocumentPayload,
+  type onStoreDocumentPayload,
+} from "@hocuspocus/server";
 import { getDb } from "@/server/db";
 import {
   loadPageDocumentState,
@@ -7,14 +11,41 @@ import {
 } from "@/server/db/page-documents-repository";
 import { parseDocumentName } from "@/shared/documents";
 import { authenticateCollab, type CollabContext } from "./auth";
+import {
+  guardBeforeHandleMessage,
+  guardConnectedConnection,
+  trackClientConnection,
+} from "./connections";
 
 export interface HocuspocusOptions {
   debounce?: number;
   maxDebounce?: number;
+  /** Persistence overrides, primarily for integration tests. */
+  loadDocumentState?: (pageId: string) => Promise<Uint8Array | null>;
+  saveDocumentState?: (pageId: string, state: Uint8Array) => Promise<void>;
 }
 
 /** Upper bound for flushing and unloading all documents during shutdown. */
 export const HOCUSPOCUS_SHUTDOWN_TIMEOUT_MS = 8_000;
+
+/**
+ * Database extension that only loads/stores persisted `page:` documents.
+ * `workspace:` documents are ephemeral, so their hooks never reach the
+ * database callback at all.
+ */
+class PageDocumentDatabase extends DatabaseExtension {
+  override async onLoadDocument(data: onLoadDocumentPayload): Promise<void> {
+    const parsed = parseDocumentName(data.documentName);
+    if (!parsed || parsed.kind !== "page") return;
+    await super.onLoadDocument(data);
+  }
+
+  override async onStoreDocument(data: onStoreDocumentPayload): Promise<void> {
+    const parsed = parseDocumentName(data.documentName);
+    if (!parsed || parsed.kind !== "page") return;
+    await super.onStoreDocument(data);
+  }
+}
 
 /**
  * Shut down Hocuspocus: close connections, flush pending debounced stores,
@@ -53,19 +84,35 @@ export function createHocuspocus(
   options: HocuspocusOptions = {}
 ): Hocuspocus<CollabContext> {
   const db = getDb();
+  const loadState =
+    options.loadDocumentState ??
+    ((pageId: string) => loadPageDocumentState(db, pageId));
+  const saveState =
+    options.saveDocumentState ??
+    ((pageId: string, state: Uint8Array) =>
+      savePageDocumentState(db, pageId, state));
 
   return new Hocuspocus<CollabContext>({
     name: "Syncora",
     debounce: options.debounce ?? 2000,
     maxDebounce: options.maxDebounce ?? 10000,
+    onConnect: async (data) => {
+      trackClientConnection(data);
+    },
+    connected: async (data) => {
+      guardConnectedConnection(data);
+    },
+    beforeHandleMessage: async (data) => {
+      guardBeforeHandleMessage(data);
+    },
     onAuthenticate: (data) => authenticateCollab(data),
     extensions: [
-      new DatabaseExtension({
+      new PageDocumentDatabase({
         fetch: async ({ documentName }) => {
           const parsed = parseDocumentName(documentName);
           if (!parsed || parsed.kind !== "page") return null;
           try {
-            return await loadPageDocumentState(db, parsed.pageId);
+            return await loadState(parsed.pageId);
           } catch (error) {
             console.error("[collab] failed to load document", {
               documentName,
@@ -78,7 +125,7 @@ export function createHocuspocus(
           const parsed = parseDocumentName(documentName);
           if (!parsed || parsed.kind !== "page") return;
           try {
-            await savePageDocumentState(db, parsed.pageId, state);
+            await saveState(parsed.pageId, state);
           } catch (error) {
             console.error("[collab] failed to store document", {
               documentName,
