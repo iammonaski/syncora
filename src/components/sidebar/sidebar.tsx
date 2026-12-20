@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useTRPC } from "@/client/trpc";
+import { createWorkspaceConnection } from "@/client/collab";
+import { treeChangedMessageSchema } from "@/shared/schemas";
 import { Button } from "@/components/ui/button";
 import {
   CommandDialog,
@@ -56,6 +58,34 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
       queryKey: trpc.pages.list.queryKey({ workspaceId }),
     });
   };
+
+  useEffect(() => {
+    const connection = createWorkspaceConnection(workspaceId);
+    const onStateless = ({ payload }: { payload: string }) => {
+      try {
+        const parsed = treeChangedMessageSchema.safeParse(JSON.parse(payload));
+        if (parsed.success && parsed.data.workspaceId === workspaceId) {
+          void queryClient.invalidateQueries({
+            queryKey: trpc.pages.list.queryKey({ workspaceId }),
+          });
+        }
+      } catch {
+        // Ignore malformed stateless payloads.
+      }
+    };
+    const onSynced = () => {
+      void queryClient.invalidateQueries({
+        queryKey: trpc.pages.list.queryKey({ workspaceId }),
+      });
+    };
+    connection.provider.on("stateless", onStateless);
+    connection.provider.on("synced", onSynced);
+    return () => {
+      connection.provider.off("stateless", onStateless);
+      connection.provider.off("synced", onSynced);
+      connection.destroy();
+    };
+  }, [workspaceId, queryClient, trpc]);
 
   const createPage = useMutation(
     trpc.pages.create.mutationOptions({

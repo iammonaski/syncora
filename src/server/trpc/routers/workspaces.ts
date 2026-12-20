@@ -29,6 +29,11 @@ import {
   removeMember as removeMemberRow,
   updateMemberRole,
 } from "@/server/db/members-repository";
+import {
+  closeUserConnections,
+  closeWorkspaceConnections,
+  getHocuspocus,
+} from "@/server/collab";
 
 async function requireMembership(
   db: Database,
@@ -205,6 +210,7 @@ export const workspacesRouter = createTRPCRouter({
       if (!updated) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Member not found" });
       }
+      closeUserConnections(input.workspaceId, input.userId, getHocuspocus());
       return updated;
     }),
 
@@ -242,6 +248,7 @@ export const workspacesRouter = createTRPCRouter({
       }
 
       await removeMemberRow(ctx.db, input.workspaceId, input.userId);
+      closeUserConnections(input.workspaceId, input.userId, getHocuspocus());
       return { removed: true };
     }),
 
@@ -260,6 +267,7 @@ export const workspacesRouter = createTRPCRouter({
         });
       }
       await deleteWorkspace(ctx.db, input.workspaceId);
+      closeWorkspaceConnections(input.workspaceId, getHocuspocus());
       return { deleted: true };
     }),
 });
