@@ -1,24 +1,20 @@
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { LandingPage } from "@/components/landing/landing-page";
 import { auth } from "@/server/auth";
 
-async function HomeRedirect() {
+async function LandingGate() {
   const session = await auth.api.getSession({
     headers: await headers(),
   });
 
-  if (session?.user) {
-    redirect("/workspaces");
-  }
-
-  return redirect("/login");
+  return <LandingPage signedIn={Boolean(session?.user)} />;
 }
 
 export default function HomePage() {
   return (
-    <Suspense fallback={null}>
-      <HomeRedirect />
+    <Suspense fallback={<LandingPage signedIn={false} />}>
+      <LandingGate />
     </Suspense>
   );
 }
