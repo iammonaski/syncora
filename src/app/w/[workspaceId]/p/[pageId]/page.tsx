@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { Sidebar } from "@/components/sidebar/sidebar";
 import { auth } from "@/server/auth";
 import { PageClient } from "./page-client";
@@ -23,9 +24,13 @@ async function PageGate({
   }
 
   return (
-    <div className="flex min-h-0 flex-1">
+    <WorkspaceShell
+      workspaceId={workspaceId}
+      userId={session.user.id}
+      userName={session.user.name}
+    >
       <Sidebar workspaceId={workspaceId} />
-      <div className="min-w-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
         <PageClient
           workspaceId={workspaceId}
           pageId={pageId}
@@ -33,7 +38,7 @@ async function PageGate({
           userName={session.user.name}
         />
       </div>
-    </div>
+    </WorkspaceShell>
   );
 }
 

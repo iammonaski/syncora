@@ -55,7 +55,8 @@ function closeInfo(payload: unknown): { code: number; reason: string } | null {
  */
 export function createCollabProvider(
   documentName: string,
-  doc: Y.Doc
+  doc: Y.Doc,
+  options: { onTerminalClose?: () => void } = {}
 ): HocuspocusProvider {
   const provider = new HocuspocusProvider({
     url: collabWebSocketUrl(),
@@ -64,11 +65,13 @@ export function createCollabProvider(
   });
 
   provider.on("authenticationFailed", () => {
+    options.onTerminalClose?.();
     provider.disconnect();
   });
   provider.on("close", (payload: unknown) => {
     const info = closeInfo(payload);
     if (info && isTerminalCollabClose(info.code, info.reason)) {
+      options.onTerminalClose?.();
       provider.disconnect();
     }
   });

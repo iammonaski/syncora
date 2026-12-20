@@ -14,8 +14,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useTRPC } from "@/client/trpc";
-import { createWorkspaceConnection } from "@/client/collab";
+import { getPageIdFromPathname } from "@/client/paths";
 import { treeChangedMessageSchema } from "@/shared/schemas";
+import { useWorkspacePresence } from "@/components/presence/workspace-presence";
 import { Button } from "@/components/ui/button";
 import {
   CommandDialog,
@@ -47,6 +48,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { groupPresenceByPage } from "@/domain/presence";
 import { buildTree, getDescendantIds, type TreePageNode } from "@/domain/tree";
 
 const ROOT_DESTINATION = "__root__";
@@ -65,18 +67,6 @@ interface DestinationOption {
 interface MoveTarget {
   id: string;
   title: string;
-}
-
-function getPageIdFromPathname(
-  pathname: string | null,
-  workspaceId: string
-): string | null {
-  if (!pathname) return null;
-  const prefix = `/w/${workspaceId}/p/`;
-  if (!pathname.startsWith(prefix)) return null;
-  const remainder = pathname.slice(prefix.length);
-  const pageId = remainder.split("/")[0];
-  return pageId ? decodeURIComponent(pageId) : null;
 }
 
 function sortByPosition<T extends { position: string }>(pages: T[]): T[] {
@@ -128,6 +118,7 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
     trpc.workspaces.get.queryOptions({ workspaceId })
   );
   const pagesQuery = useQuery(trpc.pages.list.queryOptions({ workspaceId }));
+  const { provider, users, currentUserId } = useWorkspacePresence();
 
   const currentPageId = getPageIdFromPathname(pathname, workspaceId);
 
@@ -155,7 +146,7 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
   }, [queryClient, trpc, workspaceId]);
 
   useEffect(() => {
-    const connection = createWorkspaceConnection(workspaceId);
+    if (!provider) return;
     const onStateless = ({ payload }: { payload: string }) => {
       try {
         const parsed = treeChangedMessageSchema.safeParse(JSON.parse(payload));
@@ -172,16 +163,15 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
     const onAuthenticated = () => {
       void refreshAccess();
     };
-    connection.provider.on("stateless", onStateless);
-    connection.provider.on("synced", onSynced);
-    connection.provider.on("authenticated", onAuthenticated);
+    provider.on("stateless", onStateless);
+    provider.on("synced", onSynced);
+    provider.on("authenticated", onAuthenticated);
     return () => {
-      connection.provider.off("stateless", onStateless);
-      connection.provider.off("synced", onSynced);
-      connection.provider.off("authenticated", onAuthenticated);
-      connection.destroy();
+      provider.off("stateless", onStateless);
+      provider.off("synced", onSynced);
+      provider.off("authenticated", onAuthenticated);
     };
-  }, [workspaceId, invalidateTree, refreshAccess]);
+  }, [provider, workspaceId, invalidateTree, refreshAccess]);
 
   const createPage = useMutation(
     trpc.pages.create.mutationOptions({
@@ -267,6 +257,10 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
 
   const pages = useMemo(() => pagesQuery.data ?? [], [pagesQuery.data]);
   const tree = useMemo(() => buildTree(pages), [pages]);
+  const pagePresence = useMemo(
+    () => groupPresenceByPage(users, { excludeUserId: currentUserId }),
+    [users, currentUserId]
+  );
   const canWrite =
     workspaceQuery.data?.role === "owner" ||
     workspaceQuery.data?.role === "editor";
@@ -408,6 +402,8 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
     const hasChildren = node.children.length > 0;
     const isRenaming = canWrite && renamingId === node.id;
     const isCurrent = currentPageId === node.id;
+    const viewers = pagePresence.get(node.id) ?? [];
+    const viewerNames = viewers.map((viewer) => viewer.name).join(", ");
 
     return (
       <li
@@ -473,6 +469,24 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
               <span aria-hidden="true">{node.icon ?? "📄"}</span>
               <span className="truncate">{node.title}</span>
             </button>
+          )}
+
+          {!isRenaming && viewers.length > 0 && (
+            <span
+              role="img"
+              aria-label={`Viewing: ${viewerNames}`}
+              title={`Viewing: ${viewerNames}`}
+              className="flex shrink-0 items-center gap-0.5"
+            >
+              {viewers.slice(0, 3).map((viewer) => (
+                <span
+                  key={viewer.userId}
+                  aria-hidden="true"
+                  className="size-2 rounded-full"
+                  style={{ backgroundColor: viewer.color }}
+                />
+              ))}
+            </span>
           )}
 
           {canWrite && (

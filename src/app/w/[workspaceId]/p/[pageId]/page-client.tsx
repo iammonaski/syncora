@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { useTRPC } from "@/client/trpc";
+import { usePageCollab } from "@/client/use-page-collab";
+import { PageTopBar } from "@/components/presence/page-top-bar";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const CollabEditor = dynamic(
@@ -62,6 +64,10 @@ function PageBody({
     ]);
   }, [queryClient, trpc, pageId, workspaceId]);
 
+  const { connection, pill } = usePageCollab(pageId, {
+    onAuthenticated: refreshAccess,
+  });
+
   const renamePage = useMutation(
     trpc.pages.rename.mutationOptions({
       onSuccess: async (updated) => {
@@ -94,53 +100,62 @@ function PageBody({
   }
 
   return (
-    <article className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-6 p-4 sm:p-8">
-      <nav className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-        {page.breadcrumbs.map((crumb, index) => (
-          <span key={crumb.id} className="flex items-center gap-1">
-            {index > 0 && <span>/</span>}
-            <span>{crumb.title}</span>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PageTopBar pageId={pageId} breadcrumbs={page.breadcrumbs} pill={pill} />
+
+      <article className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-6 p-4 sm:p-8">
+        {pill.kind === "offline" && (
+          <p
+            role="status"
+            className="rounded-xl border border-border bg-muted px-3 py-2 text-sm text-muted-foreground"
+          >
+            You&apos;re offline. Changes will sync when you&apos;re back.
+          </p>
+        )}
+
+        {!canEdit && (
+          <p
+            role="status"
+            className="rounded-xl border border-border bg-muted px-3 py-2 text-sm text-muted-foreground"
+          >
+            You have view-only access
+          </p>
+        )}
+
+        <div className="flex items-start gap-3">
+          <span className="text-4xl" aria-hidden="true">
+            {page.icon ?? "📄"}
           </span>
-        ))}
-      </nav>
+          <input
+            aria-label="Page title"
+            readOnly={!canEdit}
+            className="w-full rounded-xl bg-transparent text-[40px] font-medium leading-tight outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            onBlur={commitTitle}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                event.currentTarget.blur();
+              }
+            }}
+          />
+        </div>
 
-      {!canEdit && (
-        <p
-          role="status"
-          className="rounded-xl border border-border bg-muted px-3 py-2 text-sm text-muted-foreground"
-        >
-          You have view-only access
-        </p>
-      )}
-
-      <div className="flex items-start gap-3">
-        <span className="text-4xl" aria-hidden="true">
-          {page.icon ?? "📄"}
-        </span>
-        <input
-          aria-label="Page title"
-          readOnly={!canEdit}
-          className="w-full rounded-xl bg-transparent text-[40px] font-medium leading-tight outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          onBlur={commitTitle}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              event.currentTarget.blur();
-            }
-          }}
-        />
-      </div>
-
-      <CollabEditor
-        pageId={pageId}
-        userId={userId}
-        userName={userName}
-        editable={canEdit}
-        onAccessChanged={refreshAccess}
-      />
-    </article>
+        {connection ? (
+          <CollabEditor
+            key={connection.id}
+            doc={connection.doc}
+            provider={connection.provider}
+            userId={userId}
+            userName={userName}
+            editable={canEdit}
+          />
+        ) : (
+          <Skeleton className="min-h-64 rounded-2xl" />
+        )}
+      </article>
+    </div>
   );
 }
 

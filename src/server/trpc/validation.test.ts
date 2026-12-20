@@ -9,6 +9,7 @@ import {
   regenerateInviteSchema,
   removeMemberSchema,
   renamePageSchema,
+  workspacePresenceSchema,
   workspaceRoleSchema,
 } from "@/shared/schemas";
 
@@ -142,5 +143,48 @@ describe("page title validation", () => {
     ).toBe(false);
     const parsed = createPageSchema.parse({ workspaceId });
     expect(parsed.title).toBe("Untitled");
+  });
+});
+
+describe("workspace presence awareness validation", () => {
+  const valid = {
+    userId: "user-1",
+    name: "Alice",
+    color: "#4F46E5",
+    pageId,
+  };
+
+  it("accepts a valid presence state on a page or home", () => {
+    expect(workspacePresenceSchema.safeParse(valid).success).toBe(true);
+    expect(
+      workspacePresenceSchema.safeParse({ ...valid, pageId: null }).success
+    ).toBe(true);
+  });
+
+  it("rejects malformed user, colour or page ids", () => {
+    expect(
+      workspacePresenceSchema.safeParse({ ...valid, userId: "" }).success
+    ).toBe(false);
+    expect(
+      workspacePresenceSchema.safeParse({ ...valid, name: "   " }).success
+    ).toBe(false);
+    expect(
+      workspacePresenceSchema.safeParse({ ...valid, color: "#000000" }).success
+    ).toBe(false);
+    expect(
+      workspacePresenceSchema.safeParse({ ...valid, color: "red" }).success
+    ).toBe(false);
+    expect(
+      workspacePresenceSchema.safeParse({ ...valid, pageId: "not-a-uuid" })
+        .success
+    ).toBe(false);
+  });
+
+  it("trims the cosmetic name", () => {
+    const parsed = workspacePresenceSchema.parse({
+      ...valid,
+      name: "  Alice ",
+    });
+    expect(parsed.name).toBe("Alice");
   });
 });

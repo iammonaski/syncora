@@ -133,4 +133,19 @@
   html {
     @apply font-sans;
   }
+  .syncora-editor
+    .bn-collaboration-cursor__base[data-active]
+    .bn-collaboration-cursor__label {
+    @apply rounded-full px-1.5 py-px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .syncora-editor
+      .bn-collaboration-cursor__base[data-active]
+      .bn-collaboration-cursor__label,
+    .syncora-editor
+      .bn-collaboration-cursor__base
+      .bn-collaboration-cursor__label {
+      transition: none;
+    }
+  }
 }

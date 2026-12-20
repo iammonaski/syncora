@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { presencePalette } from "@/domain/colors";
 
 export const workspaceRoleSchema = z.enum(["owner", "editor", "viewer"]);
 export type WorkspaceRoleValue = z.infer<typeof workspaceRoleSchema>;
@@ -96,3 +97,16 @@ export const treeChangedMessageSchema = z.object({
 });
 
 export type TreeChangedMessage = z.infer<typeof treeChangedMessageSchema>;
+
+// --- Awareness (cosmetic, validated before display) ---
+
+export const presenceColorSchema = z.enum(presencePalette);
+
+export const workspacePresenceSchema = z.object({
+  userId: z.string().trim().min(1).max(200),
+  name: z.string().trim().min(1).max(200),
+  color: presenceColorSchema,
+  pageId: uuidSchema.nullable(),
+});
+
+export type WorkspacePresence = z.infer<typeof workspacePresenceSchema>;

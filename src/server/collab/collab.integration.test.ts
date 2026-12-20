@@ -854,6 +854,86 @@ describe("Hocuspocus collaboration server (Postgres integration)", () => {
     }
   });
 
+  it("relays awareness on workspace and page documents", async () => {
+    const fx = await createFixture();
+    const server = await startServer();
+
+    const workspaceA = connectClient(
+      server.url,
+      workspaceDocumentName(fx.workspaceId),
+      fx.ownerCookie
+    );
+    const workspaceB = connectClient(
+      server.url,
+      workspaceDocumentName(fx.workspaceId),
+      fx.editorCookie
+    );
+    await Promise.all([
+      waitForSynced(workspaceA.provider),
+      waitForSynced(workspaceB.provider),
+    ]);
+
+    const workspaceAwarenessA = workspaceA.provider.awareness;
+    const workspaceAwarenessB = workspaceB.provider.awareness;
+    expect(workspaceAwarenessA).not.toBeNull();
+    expect(workspaceAwarenessB).not.toBeNull();
+    workspaceAwarenessA?.setLocalState({
+      userId: fx.ownerId,
+      name: "Owner",
+      color: "#4F46E5",
+      pageId: fx.pageId,
+    });
+    await waitForCondition(() => {
+      const states = workspaceAwarenessB
+        ? Array.from(workspaceAwarenessB.getStates().values())
+        : [];
+      return states.some((state) => {
+        if (typeof state !== "object" || state === null) return false;
+        const record = state as { userId?: unknown; pageId?: unknown };
+        return record.userId === fx.ownerId && record.pageId === fx.pageId;
+      });
+    });
+
+    const pageA = connectClient(
+      server.url,
+      pageDocumentName(fx.pageId),
+      fx.ownerCookie
+    );
+    const pageB = connectClient(
+      server.url,
+      pageDocumentName(fx.pageId),
+      fx.editorCookie
+    );
+    await Promise.all([
+      waitForSynced(pageA.provider),
+      waitForSynced(pageB.provider),
+    ]);
+
+    const pageAwarenessA = pageA.provider.awareness;
+    const pageAwarenessB = pageB.provider.awareness;
+    expect(pageAwarenessA).not.toBeNull();
+    expect(pageAwarenessB).not.toBeNull();
+    pageAwarenessA?.setLocalStateField("user", {
+      id: fx.ownerId,
+      name: "Owner",
+      color: "#4F46E5",
+    });
+    await waitForCondition(() => {
+      const states = pageAwarenessB
+        ? Array.from(pageAwarenessB.getStates().values())
+        : [];
+      return states.some((state) => {
+        if (typeof state !== "object" || state === null) return false;
+        const user = (state as { user?: unknown }).user;
+        return (
+          typeof user === "object" &&
+          user !== null &&
+          (user as { id?: unknown }).id === fx.ownerId
+        );
+      });
+    });
+  });
+
   it("rejects non-members and never persists workspace documents", async () => {
     const fx = await createFixture();
     const loadSpy = vi.fn(async () => null);
