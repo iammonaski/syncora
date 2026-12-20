@@ -51,6 +51,13 @@ async function requireMembership(
   return membership.role;
 }
 
+function invalidInviteError(): TRPCError {
+  return new TRPCError({
+    code: "NOT_FOUND",
+    message: "Invite link is invalid or expired",
+  });
+}
+
 export const workspacesRouter = createTRPCRouter({
   list: protectedProcedure.query(async ({ ctx }) => {
     const rows = await listWorkspacesForUser(ctx.db, ctx.user.id);
@@ -108,55 +115,65 @@ export const workspacesRouter = createTRPCRouter({
   join: protectedProcedure
     .input(joinWorkspaceSchema)
     .mutation(async ({ ctx, input }) => {
-      const workspace = await findWorkspaceByInviteCode(
-        ctx.db,
-        input.inviteCode
-      );
-      if (!workspace) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Invite link is invalid or expired",
-        });
+      const found = await findWorkspaceByInviteCode(ctx.db, input.inviteCode);
+      if (!found) {
+        throw invalidInviteError();
       }
 
-      const existing = await getMembership(ctx.db, workspace.id, ctx.user.id);
-      if (!existing) {
-        await addMemberAsEditor(ctx.db, workspace.id, ctx.user.id);
-      }
+      return withWorkspaceLock(ctx.db, found.id, async (tx) => {
+        // Re-read under the workspace lock so a concurrent invite rotation or
+        // workspace deletion cannot leave a stale code valid or hit the FK.
+        const workspace = await getWorkspace(tx, found.id);
+        if (!workspace || workspace.inviteCode !== input.inviteCode) {
+          throw invalidInviteError();
+        }
 
-      return {
-        workspaceId: workspace.id,
-        workspaceName: workspace.name,
-        alreadyMember: Boolean(existing),
-      };
+        const existing = await getMembership(tx, workspace.id, ctx.user.id);
+        if (!existing) {
+          await addMemberAsEditor(tx, workspace.id, ctx.user.id);
+        }
+
+        return {
+          workspaceId: workspace.id,
+          workspaceName: workspace.name,
+          alreadyMember: Boolean(existing),
+        };
+      });
     }),
 
   regenerateInvite: protectedProcedure
     .input(regenerateInviteSchema)
     .mutation(async ({ ctx, input }) => {
-      const role = await requireMembership(
+      const inviteCode = await withWorkspaceLock(
         ctx.db,
         input.workspaceId,
-        ctx.user.id
+        async (tx) => {
+          const role = await requireMembership(
+            tx,
+            input.workspaceId,
+            ctx.user.id
+          );
+          if (!can(role, "members:manage")) {
+            throw new TRPCError({
+              code: "FORBIDDEN",
+              message: "Only the workspace owner can manage invites",
+            });
+          }
+          const updated = await regenerateInviteCode(
+            tx,
+            input.workspaceId,
+            generateInviteCode()
+          );
+          if (!updated) {
+            throw new TRPCError({
+              code: "NOT_FOUND",
+              message: "Workspace not found",
+            });
+          }
+          return updated.inviteCode;
+        }
       );
-      if (!can(role, "members:manage")) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Only the workspace owner can manage invites",
-        });
-      }
-      const updated = await regenerateInviteCode(
-        ctx.db,
-        input.workspaceId,
-        generateInviteCode()
-      );
-      if (!updated) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Workspace not found",
-        });
-      }
-      return { inviteCode: updated.inviteCode };
+      return { inviteCode };
     }),
 
   listMembers: protectedProcedure

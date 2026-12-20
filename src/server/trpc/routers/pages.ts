@@ -223,34 +223,82 @@ export const pagesRouter = createTRPCRouter({
   rename: protectedProcedure
     .input(renamePageSchema)
     .mutation(async ({ ctx, input }) => {
-      const { page } = await requirePageAccess(
-        ctx.db,
-        input.pageId,
-        ctx.user.id,
-        "pages:write"
-      );
-      const updated = await updatePageTitle(ctx.db, input.pageId, input.title);
-      if (!updated) {
+      const initial = await getPage(ctx.db, input.pageId);
+      if (!initial) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Page not found" });
       }
-      notifyTreeChanged(page.workspaceId, getHocuspocus());
+      const workspaceId = initial.workspaceId;
+
+      const updated = await withWorkspaceLock(
+        ctx.db,
+        workspaceId,
+        async (tx) => {
+          const page = await getPage(tx, input.pageId);
+          if (
+            !page ||
+            page.deletedAt !== null ||
+            page.workspaceId !== workspaceId
+          ) {
+            throw new TRPCError({
+              code: "NOT_FOUND",
+              message: "Page not found",
+            });
+          }
+          await requirePermission(tx, workspaceId, ctx.user.id, "pages:write");
+
+          const updated = await updatePageTitle(tx, input.pageId, input.title);
+          if (!updated) {
+            throw new TRPCError({
+              code: "NOT_FOUND",
+              message: "Page not found",
+            });
+          }
+          return updated;
+        }
+      );
+
+      notifyTreeChanged(workspaceId, getHocuspocus());
       return { id: updated.id, title: updated.title };
     }),
 
   setIcon: protectedProcedure
     .input(setPageIconSchema)
     .mutation(async ({ ctx, input }) => {
-      const { page } = await requirePageAccess(
-        ctx.db,
-        input.pageId,
-        ctx.user.id,
-        "pages:write"
-      );
-      const updated = await updatePageIcon(ctx.db, input.pageId, input.icon);
-      if (!updated) {
+      const initial = await getPage(ctx.db, input.pageId);
+      if (!initial) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Page not found" });
       }
-      notifyTreeChanged(page.workspaceId, getHocuspocus());
+      const workspaceId = initial.workspaceId;
+
+      const updated = await withWorkspaceLock(
+        ctx.db,
+        workspaceId,
+        async (tx) => {
+          const page = await getPage(tx, input.pageId);
+          if (
+            !page ||
+            page.deletedAt !== null ||
+            page.workspaceId !== workspaceId
+          ) {
+            throw new TRPCError({
+              code: "NOT_FOUND",
+              message: "Page not found",
+            });
+          }
+          await requirePermission(tx, workspaceId, ctx.user.id, "pages:write");
+
+          const updated = await updatePageIcon(tx, input.pageId, input.icon);
+          if (!updated) {
+            throw new TRPCError({
+              code: "NOT_FOUND",
+              message: "Page not found",
+            });
+          }
+          return updated;
+        }
+      );
+
+      notifyTreeChanged(workspaceId, getHocuspocus());
       return { id: updated.id, icon: updated.icon };
     }),
 
@@ -414,7 +462,7 @@ export const pagesRouter = createTRPCRouter({
       }
       const workspaceId = initial.workspaceId;
 
-      const restored = await withWorkspaceLock(
+      const result = await withWorkspaceLock(
         ctx.db,
         workspaceId,
         async (tx) => {
@@ -426,6 +474,12 @@ export const pagesRouter = createTRPCRouter({
             });
           }
           await requirePermission(tx, workspaceId, ctx.user.id, "pages:write");
+
+          // Restoring a live page is an idempotent no-op: keep its position
+          // and skip the tree notification.
+          if (page.deletedAt === null) {
+            return { page, changed: false };
+          }
 
           if (page.parentId !== null) {
             const parent = await getPage(tx, page.parentId);
@@ -458,11 +512,13 @@ export const pagesRouter = createTRPCRouter({
               message: "Page not found",
             });
           }
-          return updated;
+          return { page: updated, changed: true };
         }
       );
 
-      notifyTreeChanged(workspaceId, getHocuspocus());
-      return { id: restored.id, deletedAt: null };
+      if (result.changed) {
+        notifyTreeChanged(workspaceId, getHocuspocus());
+      }
+      return { id: result.page.id, deletedAt: null };
     }),
 });

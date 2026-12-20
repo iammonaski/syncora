@@ -1,12 +1,121 @@
 import { describe, expect, it } from "vitest";
 import {
+  changeMemberRoleSchema,
   createPageSchema,
+  createWorkspaceSchema,
+  getWorkspaceSchema,
+  joinWorkspaceSchema,
   pageTitleSchema,
+  regenerateInviteSchema,
+  removeMemberSchema,
   renamePageSchema,
+  workspaceRoleSchema,
 } from "@/shared/schemas";
 
 const pageId = "11111111-1111-4111-8111-111111111111";
 const workspaceId = "22222222-2222-4222-8222-222222222222";
+
+describe("workspace name validation", () => {
+  it("rejects empty, whitespace-only and overly long names", () => {
+    expect(createWorkspaceSchema.safeParse({ name: "" }).success).toBe(false);
+    expect(createWorkspaceSchema.safeParse({ name: "   " }).success).toBe(
+      false
+    );
+    expect(
+      createWorkspaceSchema.safeParse({ name: "x".repeat(81) }).success
+    ).toBe(false);
+    expect(
+      createWorkspaceSchema.safeParse({ name: "x".repeat(80) }).success
+    ).toBe(true);
+  });
+
+  it("trims surrounding whitespace", () => {
+    const parsed = createWorkspaceSchema.parse({ name: "  Team Space  " });
+    expect(parsed.name).toBe("Team Space");
+  });
+});
+
+describe("invite code and workspace id validation", () => {
+  it("rejects empty and whitespace-only invite codes and trims input", () => {
+    expect(joinWorkspaceSchema.safeParse({ inviteCode: "" }).success).toBe(
+      false
+    );
+    expect(joinWorkspaceSchema.safeParse({ inviteCode: "   " }).success).toBe(
+      false
+    );
+    expect(joinWorkspaceSchema.parse({ inviteCode: "  abc123  " })).toEqual({
+      inviteCode: "abc123",
+    });
+  });
+
+  it("requires uuid workspace ids", () => {
+    expect(getWorkspaceSchema.safeParse({ workspaceId }).success).toBe(true);
+    expect(
+      getWorkspaceSchema.safeParse({ workspaceId: "not-a-uuid" }).success
+    ).toBe(false);
+    expect(
+      regenerateInviteSchema.safeParse({ workspaceId: "not-a-uuid" }).success
+    ).toBe(false);
+    expect(regenerateInviteSchema.safeParse({ workspaceId }).success).toBe(
+      true
+    );
+  });
+});
+
+describe("role schemas", () => {
+  it("only accepts owner, editor and viewer", () => {
+    for (const role of ["owner", "editor", "viewer"]) {
+      expect(workspaceRoleSchema.safeParse(role).success).toBe(true);
+    }
+    for (const role of ["admin", "OWNER", "", "member"]) {
+      expect(workspaceRoleSchema.safeParse(role).success).toBe(false);
+    }
+  });
+
+  it("validates changeMemberRole inputs", () => {
+    expect(
+      changeMemberRoleSchema.safeParse({
+        workspaceId,
+        userId: "user-1",
+        role: "editor",
+      }).success
+    ).toBe(true);
+    expect(
+      changeMemberRoleSchema.safeParse({
+        workspaceId,
+        userId: "user-1",
+        role: "admin",
+      }).success
+    ).toBe(false);
+    expect(
+      changeMemberRoleSchema.safeParse({
+        workspaceId,
+        userId: "",
+        role: "editor",
+      }).success
+    ).toBe(false);
+    expect(
+      changeMemberRoleSchema.safeParse({
+        workspaceId: "bad-id",
+        userId: "user-1",
+        role: "editor",
+      }).success
+    ).toBe(false);
+  });
+
+  it("validates removeMember inputs", () => {
+    expect(
+      removeMemberSchema.safeParse({ workspaceId, userId: "user-1" }).success
+    ).toBe(true);
+    expect(
+      removeMemberSchema.safeParse({ workspaceId, userId: "" }).success
+    ).toBe(false);
+    expect(
+      removeMemberSchema.safeParse({ workspaceId: "bad-id", userId: "user-1" })
+        .success
+    ).toBe(false);
+  });
+});
 
 describe("page title validation", () => {
   it("rejects empty and whitespace-only titles", () => {

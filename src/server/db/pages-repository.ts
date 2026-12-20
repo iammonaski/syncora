@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { DbExecutor } from "./index";
 import { pages } from "./schema";
 
@@ -88,7 +88,7 @@ export async function updatePageTitle(
   const [updated] = await db
     .update(pages)
     .set({ title, updatedAt: new Date() })
-    .where(eq(pages.id, pageId))
+    .where(and(eq(pages.id, pageId), isNull(pages.deletedAt)))
     .returning();
   return updated ?? null;
 }
@@ -101,7 +101,7 @@ export async function updatePageIcon(
   const [updated] = await db
     .update(pages)
     .set({ icon, updatedAt: new Date() })
-    .where(eq(pages.id, pageId))
+    .where(and(eq(pages.id, pageId), isNull(pages.deletedAt)))
     .returning();
   return updated ?? null;
 }
@@ -139,7 +139,7 @@ export async function restorePage(
   const [updated] = await db
     .update(pages)
     .set({ deletedAt: null, position, updatedAt: new Date() })
-    .where(eq(pages.id, pageId))
+    .where(and(eq(pages.id, pageId), isNotNull(pages.deletedAt)))
     .returning();
   return updated ?? null;
 }
