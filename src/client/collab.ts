@@ -10,14 +10,28 @@ export interface CollabConnection {
   destroy: () => void;
 }
 
-const REVOCATION_CLOSE_CODES = new Set([4403, 4404]);
+const WS_CLOSE_ACCESS_CHANGED = 4403;
+const WS_CLOSE_PAGE_DELETED = 4404;
 
 export function collabWebSocketUrl(): string {
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   return `${protocol}//${window.location.host}/collab`;
 }
 
-function revocationCode(payload: unknown): number | null {
+/**
+ * Decide whether a server close should stop the provider from reconnecting.
+ * Role changes also close with 4403 "access-changed": the member still has
+ * access, so the provider must reconnect and re-authenticate with the new
+ * role. Removed members fail that re-authentication and are then stopped by
+ * the "authenticationFailed" handler.
+ */
+export function isTerminalCollabClose(code: number, reason: string): boolean {
+  if (code === WS_CLOSE_PAGE_DELETED) return true;
+  if (code !== WS_CLOSE_ACCESS_CHANGED) return false;
+  return reason !== "access-changed";
+}
+
+function closeInfo(payload: unknown): { code: number; reason: string } | null {
   if (typeof payload !== "object" || payload === null) return null;
   const record = payload as { event?: unknown; code?: unknown };
   const candidate =
@@ -25,16 +39,19 @@ function revocationCode(payload: unknown): number | null {
       ? record.event
       : payload;
   const code = (candidate as { code?: unknown }).code;
-  if (typeof code === "number" && REVOCATION_CLOSE_CODES.has(code)) {
-    return code;
-  }
-  return null;
+  if (typeof code !== "number") return null;
+  const reasonValue = (candidate as { reason?: unknown }).reason;
+  return {
+    code,
+    reason: typeof reasonValue === "string" ? reasonValue : "",
+  };
 }
 
 /**
- * Create a provider that stops reconnecting when the server rejects auth or
- * revokes access with 4403/4404. Transient network closes still reconnect
- * through the provider's normal retry logic.
+ * Create a provider that stops reconnecting when the server rejects auth,
+ * deletes the page/workspace, or otherwise terminally revokes access. Role
+ * changes reconnect and re-authenticate with the new permissions; transient
+ * network closes still reconnect through the provider's normal retry logic.
  */
 export function createCollabProvider(
   documentName: string,
@@ -50,7 +67,8 @@ export function createCollabProvider(
     provider.disconnect();
   });
   provider.on("close", (payload: unknown) => {
-    if (revocationCode(payload) !== null) {
+    const info = closeInfo(payload);
+    if (info && isTerminalCollabClose(info.code, info.reason)) {
       provider.disconnect();
     }
   });

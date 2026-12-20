@@ -1081,6 +1081,9 @@ describe("Hocuspocus collaboration server (Postgres integration)", () => {
     await expectTreeChanged(() =>
       caller.pages.rename({ pageId: fx.pageId, title: "Renamed" })
     );
+    await expectTreeChanged(() =>
+      caller.pages.setIcon({ pageId: fx.pageId, icon: "📄" })
+    );
 
     let childId = "";
     await expectTreeChanged(async () => {
@@ -1098,5 +1101,16 @@ describe("Hocuspocus collaboration server (Postgres integration)", () => {
       })
     );
     await expectTreeChanged(() => caller.pages.delete({ pageId: childId }));
+    await expectTreeChanged(() => caller.pages.restore({ pageId: childId }));
+
+    let extraMessages = 0;
+    const onStateless = () => {
+      extraMessages += 1;
+    };
+    workspaceClient.provider.on("stateless", onStateless);
+    await caller.pages.restore({ pageId: childId });
+    await delay(100);
+    workspaceClient.provider.off("stateless", onStateless);
+    expect(extraMessages).toBe(0);
   });
 });

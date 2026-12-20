@@ -142,6 +142,15 @@ export async function authenticateCollab(
     return context;
   } catch (error) {
     forgetPendingConnection(instance, socketId, documentName);
+    // Hocuspocus sends the permission-denied reply and normally leaves the
+    // socket open until its auth timeout. Close it on the next turn so rejected
+    // clients cannot retain an unauthenticated socket (or reconnect-loop).
+    scheduleRevokedPendingClose(instance, {
+      socketId,
+      documentName,
+      request,
+      event: { code: 4403, reason: "authentication-failed" },
+    });
     throw error;
   }
 }

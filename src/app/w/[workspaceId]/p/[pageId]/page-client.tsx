@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { useTRPC } from "@/client/trpc";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -51,15 +51,29 @@ function PageBody({
     setTitleDraft({ base: page.title, value });
   }
 
+  const refreshAccess = useCallback(() => {
+    void Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: trpc.pages.get.queryKey({ pageId }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: trpc.workspaces.get.queryKey({ workspaceId }),
+      }),
+    ]);
+  }, [queryClient, trpc, pageId, workspaceId]);
+
   const renamePage = useMutation(
     trpc.pages.rename.mutationOptions({
-      onSuccess: async () => {
-        await queryClient.invalidateQueries({
-          queryKey: trpc.pages.list.queryKey({ workspaceId }),
-        });
-        await queryClient.invalidateQueries({
-          queryKey: trpc.pages.get.queryKey({ pageId }),
-        });
+      onSuccess: async (updated) => {
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: trpc.pages.list.queryKey({ workspaceId }),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: trpc.pages.get.queryKey({ pageId }),
+          }),
+        ]);
+        setTitleDraft({ base: updated.title, value: updated.title });
       },
       onError: () => toast.error("Couldn't save that change. Try again"),
     })
@@ -124,6 +138,7 @@ function PageBody({
         userId={userId}
         userName={userName}
         editable={canEdit}
+        onAccessChanged={refreshAccess}
       />
     </article>
   );

@@ -143,6 +143,17 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
     ]);
   }, [queryClient, trpc, workspaceId]);
 
+  const refreshAccess = useCallback(() => {
+    void Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: trpc.workspaces.get.queryKey({ workspaceId }),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: trpc.pages.get.queryKey(),
+      }),
+    ]);
+  }, [queryClient, trpc, workspaceId]);
+
   useEffect(() => {
     const connection = createWorkspaceConnection(workspaceId);
     const onStateless = ({ payload }: { payload: string }) => {
@@ -158,14 +169,19 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
     const onSynced = () => {
       void invalidateTree();
     };
+    const onAuthenticated = () => {
+      void refreshAccess();
+    };
     connection.provider.on("stateless", onStateless);
     connection.provider.on("synced", onSynced);
+    connection.provider.on("authenticated", onAuthenticated);
     return () => {
       connection.provider.off("stateless", onStateless);
       connection.provider.off("synced", onSynced);
+      connection.provider.off("authenticated", onAuthenticated);
       connection.destroy();
     };
-  }, [workspaceId, invalidateTree]);
+  }, [workspaceId, invalidateTree, refreshAccess]);
 
   const createPage = useMutation(
     trpc.pages.create.mutationOptions({

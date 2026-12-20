@@ -17,6 +17,7 @@ interface CollabEditorProps {
   userId: string;
   userName: string;
   editable: boolean;
+  onAccessChanged?: () => void;
 }
 
 interface EditorContentProps {
@@ -75,13 +76,19 @@ export function CollabEditor({
   userId,
   userName,
   editable,
+  onAccessChanged,
 }: CollabEditorProps) {
   const [doc] = useState(() => new Y.Doc());
   const [connection, setConnection] = useState<ActiveConnection | null>(null);
   const nextConnectionId = useRef(0);
   const destroyDocTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onAccessChangedRef = useRef(onAccessChanged);
   const { resolvedTheme } = useTheme();
   const theme = resolvedTheme === "dark" ? "dark" : "light";
+
+  useEffect(() => {
+    onAccessChangedRef.current = onAccessChanged;
+  }, [onAccessChanged]);
 
   // Create the provider inside the effect so React Strict Mode's
   // setup -> cleanup -> setup cycle leaves one live connection. The editor is
@@ -94,10 +101,15 @@ export function CollabEditor({
     }
 
     const provider = createCollabProvider(pageDocumentName(pageId), doc);
+    const onAuthenticated = () => {
+      onAccessChangedRef.current?.();
+    };
+    provider.on("authenticated", onAuthenticated);
     nextConnectionId.current += 1;
     setConnection({ id: nextConnectionId.current, provider });
 
     return () => {
+      provider.off("authenticated", onAuthenticated);
       provider.destroy();
       // Defer destroying the shared Y.Doc so Strict Mode's immediate
       // cleanup -> setup cycle can cancel it; on a real unmount it runs.
