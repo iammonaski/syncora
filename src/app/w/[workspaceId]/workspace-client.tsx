@@ -1,8 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, RefreshCw, UserMinus } from "lucide-react";
+import { Copy, RefreshCw, UserMinus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useTRPC } from "@/client/trpc";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -15,6 +16,14 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -22,6 +31,19 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { WorkspaceRoleValue } from "@/shared/schemas";
+
+const roleItems: Record<WorkspaceRoleValue, string> = {
+  owner: "Owner",
+  editor: "Editor",
+  viewer: "Viewer",
+};
+
+function roleLabel(role: string): string {
+  return role === "owner" || role === "editor" || role === "viewer"
+    ? roleItems[role]
+    : role;
+}
 
 function getInitials(name: string): string {
   return name
@@ -35,6 +57,7 @@ function getInitials(name: string): string {
 export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
+  const [membersOpen, setMembersOpen] = useState(false);
   const workspaceQuery = useQuery(
     trpc.workspaces.get.queryOptions({ workspaceId })
   );
@@ -109,12 +132,19 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
   }
 
   const workspace = workspaceQuery.data;
+  const inviteCode: string | null = workspace.inviteCode ?? null;
   const isOwner = workspace.role === "owner";
+  const canShareInvite = isOwner && inviteCode !== null;
 
   async function handleCopyInvite() {
-    const url = `${window.location.origin}/join/${workspace.inviteCode}`;
-    await navigator.clipboard.writeText(url);
-    toast.success("Invite link copied");
+    if (inviteCode === null) return;
+    const url = `${window.location.origin}/join/${inviteCode}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Invite link copied");
+    } catch {
+      toast.error("Couldn't copy the link. Try again");
+    }
   }
 
   return (
@@ -122,105 +152,133 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
         <div>
           <h1 className="text-2xl font-medium">{workspace.name}</h1>
-          <p className="font-mono text-xs text-muted-foreground">
-            /join/{workspace.inviteCode}
+          <p className="text-sm text-muted-foreground">
+            {roleLabel(workspace.role)}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button onClick={handleCopyInvite} className="h-10 rounded-full">
-            <Copy className="size-4" />
-            Copy invite link
-          </Button>
-          {isOwner && (
-            <Button
-              variant="outline"
-              onClick={() => regenerateInvite.mutate({ workspaceId })}
-              disabled={regenerateInvite.isPending}
-              className="h-10 rounded-full"
-            >
-              <RefreshCw className="size-4" />
-              Regenerate link
-            </Button>
-          )}
-        </div>
-      </header>
 
-      <Card className="rounded-2xl">
-        <CardHeader>
-          <CardTitle className="text-base font-medium">Members</CardTitle>
-          <CardDescription>
-            Share the invite link so teammates can join this workspace
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {workspace.members.map((member) => (
-            <div
-              key={member.userId}
-              className="flex flex-wrap items-center justify-between gap-3"
-            >
-              <div className="flex items-center gap-3">
-                <Avatar className="size-9">
-                  {member.image && (
-                    <AvatarImage src={member.image} alt={member.name} />
+        <Dialog open={membersOpen} onOpenChange={setMembersOpen}>
+          <DialogTrigger
+            render={
+              <Button variant="outline" className="h-10 rounded-full">
+                <Users className="size-4" />
+                Members
+              </Button>
+            }
+          />
+          <DialogContent className="rounded-2xl sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Members</DialogTitle>
+              <DialogDescription>
+                {canShareInvite
+                  ? "Manage access and share the invite link"
+                  : "People with access to this workspace"}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3">
+              {workspace.members.map((member) => (
+                <div
+                  key={member.userId}
+                  className="flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Avatar className="size-9">
+                      {member.image && (
+                        <AvatarImage src={member.image} alt={member.name} />
+                      )}
+                      <AvatarFallback>
+                        {getInitials(member.name)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="truncate text-sm font-medium">
+                      {member.name}
+                    </span>
+                  </div>
+
+                  {isOwner ? (
+                    <div className="flex items-center gap-2">
+                      <Select
+                        items={roleItems}
+                        value={member.role}
+                        onValueChange={(value) => {
+                          if (
+                            value === "owner" ||
+                            value === "editor" ||
+                            value === "viewer"
+                          ) {
+                            changeRole.mutate({
+                              workspaceId,
+                              userId: member.userId,
+                              role: value,
+                            });
+                          }
+                        }}
+                      >
+                        <SelectTrigger
+                          aria-label={`Role for ${member.name}`}
+                          className="h-10 rounded-xl"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="owner">Owner</SelectItem>
+                          <SelectItem value="editor">Editor</SelectItem>
+                          <SelectItem value="viewer">Viewer</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() =>
+                          removeMember.mutate({
+                            workspaceId,
+                            userId: member.userId,
+                          })
+                        }
+                        aria-label={`Remove ${member.name}`}
+                        className="size-10 rounded-full"
+                      >
+                        <UserMinus className="size-4" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">
+                      {roleLabel(member.role)}
+                    </span>
                   )}
-                  <AvatarFallback>{getInitials(member.name)}</AvatarFallback>
-                </Avatar>
-                <span className="text-sm font-medium">{member.name}</span>
-              </div>
-              {isOwner ? (
-                <div className="flex items-center gap-2">
-                  <Select
-                    value={member.role}
-                    onValueChange={(value) => {
-                      if (
-                        value === "owner" ||
-                        value === "editor" ||
-                        value === "viewer"
-                      ) {
-                        changeRole.mutate({
-                          workspaceId,
-                          userId: member.userId,
-                          role: value,
-                        });
-                      }
-                    }}
+                </div>
+              ))}
+            </div>
+
+            {canShareInvite && (
+              <div className="space-y-3 rounded-xl border border-border p-3">
+                <p className="break-all font-mono text-xs text-muted-foreground">
+                  /join/{inviteCode}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    onClick={handleCopyInvite}
+                    className="h-10 rounded-full"
                   >
-                    <SelectTrigger
-                      aria-label={`Role for ${member.name}`}
-                      className="h-10 rounded-xl"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="owner">Owner</SelectItem>
-                      <SelectItem value="editor">Editor</SelectItem>
-                      <SelectItem value="viewer">Viewer</SelectItem>
-                    </SelectContent>
-                  </Select>
+                    <Copy className="size-4" />
+                    Copy invite link
+                  </Button>
                   <Button
                     variant="outline"
-                    size="icon"
-                    onClick={() =>
-                      removeMember.mutate({
-                        workspaceId,
-                        userId: member.userId,
-                      })
-                    }
-                    aria-label={`Remove ${member.name}`}
-                    className="rounded-full"
+                    onClick={() => regenerateInvite.mutate({ workspaceId })}
+                    disabled={regenerateInvite.isPending}
+                    className="h-10 rounded-full"
                   >
-                    <UserMinus className="size-4" />
+                    <RefreshCw className="size-4" />
+                    Regenerate link
                   </Button>
                 </div>
-              ) : (
-                <span className="text-sm text-muted-foreground">
-                  {member.role}
-                </span>
-              )}
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+      </header>
     </div>
   );
 }

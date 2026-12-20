@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useTheme } from "next-themes";
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import { withCollaboration } from "@blocknote/core/yjs";
 import { useCreateBlockNote } from "@blocknote/react";
@@ -25,10 +26,18 @@ export function CollabEditor({
   editable,
 }: CollabEditorProps) {
   const [doc] = useState(() => new Y.Doc());
+  const destroyDocTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { resolvedTheme } = useTheme();
+  const theme = resolvedTheme === "dark" ? "dark" : "light";
 
   // Create the provider inside the effect so React Strict Mode's
   // setup -> cleanup -> setup cycle leaves one live connection.
   useEffect(() => {
+    if (destroyDocTimer.current !== null) {
+      clearTimeout(destroyDocTimer.current);
+      destroyDocTimer.current = null;
+    }
+
     const provider = new HocuspocusProvider({
       url: collabWebSocketUrl(),
       name: pageDocumentName(pageId),
@@ -37,6 +46,12 @@ export function CollabEditor({
 
     return () => {
       provider.destroy();
+      // Defer destroying the shared Y.Doc so Strict Mode's immediate
+      // cleanup -> setup cycle can cancel it; on a real unmount it runs.
+      destroyDocTimer.current = setTimeout(() => {
+        destroyDocTimer.current = null;
+        doc.destroy();
+      }, 0);
     };
   }, [doc, pageId]);
 
@@ -59,7 +74,7 @@ export function CollabEditor({
       editor={editor}
       editable={editable}
       className="min-h-64"
-      theme="light"
+      theme={theme}
     />
   );
 }

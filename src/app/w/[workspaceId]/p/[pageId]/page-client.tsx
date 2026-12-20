@@ -40,8 +40,16 @@ function PageBody({
 }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const [title, setTitle] = useState(page.title);
+  const [titleDraft, setTitleDraft] = useState({
+    base: page.title,
+    value: page.title,
+  });
+  const title = titleDraft.base === page.title ? titleDraft.value : page.title;
   const canEdit = page.role !== "viewer";
+
+  function setTitle(value: string) {
+    setTitleDraft({ base: page.title, value });
+  }
 
   const renamePage = useMutation(
     trpc.pages.rename.mutationOptions({
@@ -56,6 +64,20 @@ function PageBody({
       onError: () => toast.error("Couldn't save that change. Try again"),
     })
   );
+
+  function commitTitle() {
+    if (!canEdit) return;
+    const trimmed = title.trim();
+    if (!trimmed) {
+      setTitle(page.title);
+      return;
+    }
+    if (trimmed !== page.title) {
+      renamePage.mutate({ pageId, title: trimmed });
+    } else if (trimmed !== title) {
+      setTitle(trimmed);
+    }
+  }
 
   return (
     <article className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-6 p-4 sm:p-8">
@@ -84,14 +106,14 @@ function PageBody({
         <input
           aria-label="Page title"
           readOnly={!canEdit}
-          className="w-full bg-transparent text-[40px] font-medium leading-tight outline-none"
+          className="w-full rounded-xl bg-transparent text-[40px] font-medium leading-tight outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
-          onBlur={() => {
-            if (!canEdit) return;
-            const trimmed = title.trim();
-            if (trimmed && trimmed !== page.title) {
-              renamePage.mutate({ pageId, title: trimmed });
+          onBlur={commitTitle}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              event.currentTarget.blur();
             }
           }}
         />

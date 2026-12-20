@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { isTRPCClientError } from "@trpc/client";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { useTRPC } from "@/client/trpc";
@@ -13,6 +14,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+
+function isInvalidInviteError(error: unknown): boolean {
+  if (!isTRPCClientError(error)) return false;
+  const code = error.data?.code;
+  return code === "NOT_FOUND" || code === "BAD_REQUEST";
+}
 
 export function JoinWorkspaceClient({ code }: { code: string }) {
   const router = useRouter();
@@ -33,26 +40,54 @@ export function JoinWorkspaceClient({ code }: { code: string }) {
     joinMutation.mutate({ inviteCode: code });
   }, [code, joinMutation]);
 
+  const error = joinMutation.error;
+  const hasError = error != null;
+  const invalidInvite = hasError && isInvalidInviteError(error);
+
   return (
     <main className="flex flex-1 items-center justify-center p-4">
       <Card className="w-full max-w-sm rounded-2xl">
         <CardHeader>
           <CardTitle className="text-xl font-medium">
-            {joinMutation.isError ? "Invalid invite link" : "Joining workspace"}
+            {!hasError
+              ? "Joining workspace"
+              : invalidInvite
+                ? "Invalid invite link"
+                : "Couldn't join workspace"}
           </CardTitle>
           <CardDescription>
-            {joinMutation.isError
-              ? "That invite link is invalid or no longer exists"
-              : "Adding you to the workspace"}
+            {!hasError
+              ? "Adding you to the workspace"
+              : invalidInvite
+                ? "That invite link is invalid or no longer exists"
+                : "Check your connection and try again"}
           </CardDescription>
         </CardHeader>
-        {joinMutation.isError && (
-          <CardContent>
-            <Button
-              render={<Link href="/workspaces">View my workspaces</Link>}
-              nativeButton={false}
-              className="h-10 rounded-full"
-            />
+        {hasError && (
+          <CardContent className="flex flex-wrap gap-2">
+            {invalidInvite ? (
+              <Button
+                render={<Link href="/workspaces">View my workspaces</Link>}
+                nativeButton={false}
+                className="h-10 rounded-full"
+              />
+            ) : (
+              <>
+                <Button
+                  onClick={() => joinMutation.mutate({ inviteCode: code })}
+                  disabled={joinMutation.isPending}
+                  className="h-10 rounded-full"
+                >
+                  Try again
+                </Button>
+                <Button
+                  variant="outline"
+                  render={<Link href="/workspaces">View my workspaces</Link>}
+                  nativeButton={false}
+                  className="h-10 rounded-full"
+                />
+              </>
+            )}
           </CardContent>
         )}
       </Card>
