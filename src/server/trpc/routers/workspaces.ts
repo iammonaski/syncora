@@ -8,6 +8,7 @@ import {
   deleteWorkspace,
   findWorkspaceByInviteCode,
   generateInviteCode,
+  getMembersByIds,
   getMembership,
   getWorkspace,
   listMembers,
@@ -23,6 +24,7 @@ import {
   listMembersSchema,
   regenerateInviteSchema,
   removeMemberSchema,
+  resolveMembersSchema,
 } from "@/shared/schemas";
 import { can } from "@/domain/permissions";
 import {
@@ -185,6 +187,13 @@ export const workspacesRouter = createTRPCRouter({
         ...member,
         joinedAt: member.joinedAt.toISOString(),
       }));
+    }),
+
+  resolveMembers: protectedProcedure
+    .input(resolveMembersSchema)
+    .query(async ({ ctx, input }) => {
+      await requireMembership(ctx.db, input.workspaceId, ctx.user.id);
+      return getMembersByIds(ctx.db, input.workspaceId, input.userIds);
     }),
 
   changeMemberRole: protectedProcedure

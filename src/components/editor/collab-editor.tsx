@@ -1,20 +1,33 @@
 "use client";
 
+import { useEffect, useMemo } from "react";
+import type { BlockNoteEditor } from "@blocknote/core";
 import type { HocuspocusProvider } from "@hocuspocus/provider";
 import { useTheme } from "next-themes";
 import { withCollaboration } from "@blocknote/core/yjs";
+import { CommentsExtension } from "@blocknote/core/comments";
 import { useCreateBlockNote } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/shadcn";
 import "@blocknote/shadcn/style.css";
 import type * as Y from "yjs";
+import {
+  canCommentAs,
+  createCommentThreadStore,
+  createCommentUserResolver,
+} from "@/client/comments";
+import { useTRPCClient } from "@/client/trpc";
 import { pickUserColor } from "@/domain/colors";
+import type { WorkspaceRoleValue } from "@/shared/schemas";
 
 interface CollabEditorProps {
   doc: Y.Doc;
   provider: HocuspocusProvider;
   userId: string;
   userName: string;
+  workspaceId: string;
+  role: WorkspaceRoleValue;
   editable: boolean;
+  onEditorReady?: (editor: BlockNoteEditor | null) => void;
 }
 
 interface EditorContentProps {
@@ -22,8 +35,11 @@ interface EditorContentProps {
   provider: HocuspocusProvider;
   userId: string;
   userName: string;
+  workspaceId: string;
+  role: WorkspaceRoleValue;
   editable: boolean;
   theme: "light" | "dark";
+  onEditorReady?: (editor: BlockNoteEditor | null) => void;
 }
 
 function EditorContent({
@@ -31,9 +47,28 @@ function EditorContent({
   provider,
   userId,
   userName,
+  workspaceId,
+  role,
   editable,
   theme,
+  onEditorReady,
 }: EditorContentProps) {
+  const trpcClient = useTRPCClient();
+  const canComment = canCommentAs(role);
+  const threadStore = useMemo(
+    () => createCommentThreadStore(doc, userId, role),
+    [doc, userId, role]
+  );
+  const resolveUsers = useMemo(
+    () =>
+      createCommentUserResolver({
+        workspaceId,
+        resolveMembers: (input) =>
+          trpcClient.workspaces.resolveMembers.query(input),
+      }),
+    [trpcClient, workspaceId]
+  );
+
   const editor = useCreateBlockNote(
     withCollaboration({
       collaboration: {
@@ -49,14 +84,29 @@ function EditorContent({
           awareness: provider.awareness ?? undefined,
         },
       },
+      extensions: [
+        CommentsExtension({
+          threadStore,
+          resolveUsers,
+        }),
+      ],
     }),
-    [doc, provider, userId, userName]
+    [doc, provider, userId, userName, threadStore, resolveUsers]
   );
+
+  useEffect(() => {
+    onEditorReady?.(editor);
+    return () => {
+      onEditorReady?.(null);
+    };
+  }, [editor, onEditorReady]);
 
   return (
     <BlockNoteView
       editor={editor}
       editable={editable}
+      comments={canComment}
+      formattingToolbar={canComment}
       className="syncora-editor min-h-64"
       theme={theme}
     />
@@ -68,7 +118,10 @@ export function CollabEditor({
   provider,
   userId,
   userName,
+  workspaceId,
+  role,
   editable,
+  onEditorReady,
 }: CollabEditorProps) {
   const { resolvedTheme } = useTheme();
   const theme = resolvedTheme === "dark" ? "dark" : "light";
@@ -79,8 +132,11 @@ export function CollabEditor({
       provider={provider}
       userId={userId}
       userName={userName}
+      workspaceId={workspaceId}
+      role={role}
       editable={editable}
       theme={theme}
+      onEditorReady={onEditorReady}
     />
   );
 }

@@ -36,6 +36,11 @@ export const listMembersSchema = z.object({
   workspaceId: uuidSchema,
 });
 
+export const resolveMembersSchema = z.object({
+  workspaceId: uuidSchema,
+  userIds: z.array(z.string().trim().min(1)).min(1).max(100),
+});
+
 export const changeMemberRoleSchema = z.object({
   workspaceId: uuidSchema,
   userId: z.string().min(1),

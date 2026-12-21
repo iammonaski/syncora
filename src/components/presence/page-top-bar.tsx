@@ -1,5 +1,6 @@
 "use client";
 
+import { MessageSquare } from "lucide-react";
 import type { ConnectionPillState } from "@/domain/connection";
 import { presenceTextColor } from "@/domain/colors";
 import { initialsForName, presenceForPage } from "@/domain/presence";
@@ -11,6 +12,7 @@ import {
   AvatarGroup,
   AvatarGroupCount,
 } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 
 const MAX_AVATARS = 5;
 
@@ -24,10 +26,14 @@ export function PageTopBar({
   pageId,
   breadcrumbs,
   pill,
+  commentsOpen,
+  onToggleComments,
 }: {
   pageId: string;
   breadcrumbs: Breadcrumb[];
   pill: ConnectionPillState;
+  commentsOpen: boolean;
+  onToggleComments: () => void;
 }) {
   const { users, currentUserId } = useWorkspacePresence();
   const viewers = presenceForPage(users, pageId);
@@ -93,6 +99,16 @@ export function PageTopBar({
           </AvatarGroup>
         )}
         <ConnectionPill state={pill} />
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={commentsOpen ? "Hide comments" : "Show comments"}
+          aria-expanded={commentsOpen}
+          onClick={onToggleComments}
+          className="size-10 rounded-full"
+        >
+          <MessageSquare className="size-4" />
+        </Button>
       </div>
       <span role="status" aria-live="polite" className="sr-only">
         {presenceAnnouncement}

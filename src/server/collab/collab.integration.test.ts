@@ -3,6 +3,8 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Hocuspocus } from "@hocuspocus/server";
 import { HocuspocusProvider } from "@hocuspocus/provider";
+import { DefaultThreadStoreAuth } from "@blocknote/core/comments";
+import { YjsThreadStore } from "@blocknote/core/yjs";
 import { inArray, eq } from "drizzle-orm";
 import { WebSocket } from "ws";
 import * as Y from "yjs";
@@ -932,6 +934,89 @@ describe("Hocuspocus collaboration server (Postgres integration)", () => {
         );
       });
     });
+  });
+
+  it("syncs comment threads live and rejects viewer thread writes", async () => {
+    const fx = await createFixture();
+    const server = await startServer();
+
+    const editorA = connectClient(
+      server.url,
+      pageDocumentName(fx.pageId),
+      fx.editorCookie
+    );
+    const editorB = connectClient(
+      server.url,
+      pageDocumentName(fx.pageId),
+      fx.ownerCookie
+    );
+    const viewer = connectClient(
+      server.url,
+      pageDocumentName(fx.pageId),
+      fx.viewerCookie
+    );
+    await Promise.all([
+      waitForSynced(editorA.provider),
+      waitForSynced(editorB.provider),
+      waitForSynced(viewer.provider),
+    ]);
+
+    const storeA = new YjsThreadStore(
+      fx.editorId,
+      editorA.document.getMap("threads"),
+      new DefaultThreadStoreAuth(fx.editorId, "editor")
+    );
+    const storeB = new YjsThreadStore(
+      fx.ownerId,
+      editorB.document.getMap("threads"),
+      new DefaultThreadStoreAuth(fx.ownerId, "editor")
+    );
+    const commentBody = (text: string) => [
+      {
+        id: "block-1",
+        type: "paragraph",
+        props: {},
+        content: [{ type: "text", text, styles: {} }],
+        children: [],
+      },
+    ];
+
+    const thread = await storeA.createThread({
+      initialComment: { body: commentBody("First comment") },
+    });
+    await waitForCondition(() => storeB.getThreads().size === 1);
+
+    await storeB.addComment({
+      threadId: thread.id,
+      comment: { body: commentBody("Reply") },
+    });
+    await waitForCondition(
+      () => storeA.getThread(thread.id).comments.length === 2
+    );
+
+    await storeB.resolveThread({ threadId: thread.id });
+    await waitForCondition(() => storeA.getThread(thread.id).resolved);
+
+    const synced = storeA.getThread(thread.id);
+    expect(synced.comments.map((comment) => comment.userId)).toEqual([
+      fx.editorId,
+      fx.ownerId,
+    ]);
+    expect(synced.resolvedBy).toBe(fx.ownerId);
+
+    // Even a client that bypasses its local auth cannot write thread data as a
+    // viewer: the server's readOnly connection rejects the Yjs update.
+    const viewerStore = new YjsThreadStore(
+      fx.viewerId,
+      viewer.document.getMap("threads"),
+      new DefaultThreadStoreAuth(fx.viewerId, "editor")
+    );
+    const viewerThread = await viewerStore.createThread({
+      initialComment: { body: commentBody("Viewer attempt") },
+    });
+    await delay(250);
+    expect(storeA.getThreads().size).toBe(1);
+    expect(storeA.getThreads().has(viewerThread.id)).toBe(false);
   });
 
   it("rejects non-members and never persists workspace documents", async () => {

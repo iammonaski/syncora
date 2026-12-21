@@ -417,6 +417,40 @@ describe("tRPC authorization and transactions (Postgres integration)", () => {
     );
   });
 
+  it("resolves only workspace members for comment authors", async () => {
+    const fx = await createFixture();
+    const editor = await createCaller(fx.editorCookie);
+    const viewer = await createCaller(fx.viewerCookie);
+    const outsider = await createCaller(fx.outsiderCookie);
+
+    const resolved = await editor.workspaces.resolveMembers({
+      workspaceId: fx.workspaceId,
+      userIds: [fx.ownerId, fx.viewerId, fx.outsiderId],
+    });
+    expect(resolved).toHaveLength(2);
+    expect(resolved.map((member) => member.userId).sort()).toEqual(
+      [fx.ownerId, fx.viewerId].sort()
+    );
+    expect(resolved.find((member) => member.userId === fx.ownerId)?.name).toBe(
+      "Owner"
+    );
+
+    const viewerResolved = await viewer.workspaces.resolveMembers({
+      workspaceId: fx.workspaceId,
+      userIds: [fx.editorId],
+    });
+    expect(viewerResolved).toEqual([
+      expect.objectContaining({ userId: fx.editorId, name: "Editor" }),
+    ]);
+
+    await expect(
+      outsider.workspaces.resolveMembers({
+        workspaceId: fx.workspaceId,
+        userIds: [fx.ownerId],
+      })
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
   it("never exposes invite codes in workspaces.list", async () => {
     const fx = await createFixture();
     const owner = await createCaller(fx.ownerCookie);

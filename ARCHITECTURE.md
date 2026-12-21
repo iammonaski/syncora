@@ -43,7 +43,7 @@ Structure mutations (page create, move, delete, restore, and member/owner change
 
 Hocuspocus document names (helpers in `src/shared`):
 
-- `page:<pageId>`: one document per page, persisted. Holds the BlockNote content (a Y.XmlFragment) and the comment threads, if stored in the document.
+- `page:<pageId>`: one document per page, persisted. Holds the BlockNote content (a Y.XmlFragment) and the comment threads in a `threads` Y.Map.
 - `workspace:<workspaceId>`: **ephemeral, never persisted.** Used only for awareness (who is online and which page they are on) and for server-to-client stateless notifications such as `tree:changed`.
 
 ## Hocuspocus server
@@ -63,6 +63,12 @@ Attached to the same HTTP server through a `ws` `WebSocketServer` in `noServer` 
 - Connection pill states from provider events: **Connected**, **Connecting**, **Offline** (with a count of unsynced changes when available).
 - Workspace awareness carries `{ userId, name, color, pageId }`. The sidebar shows who is on each page, and the page header shows avatars for people on the current page.
 - Titles and icons are plain tRPC mutations (last write wins). The page title commits on blur or Enter, not debounced while typing. Accepted limitation for v1; collaborative titles are a v1.1 candidate.
+
+## Comments
+
+- BlockNote comments (`@blocknote/core/comments` + `@blocknote/core/yjs`). Threads and replies live in the page Y.Doc in a `threads` Y.Map via `YjsThreadStore`; the selected-text comment marks live in the content fragment. They sync and persist with the page document, so there is no separate comments table.
+- Owners and editors use `DefaultThreadStoreAuth(userId, "editor")`; viewers get a read-only `ThreadStoreAuth` that rejects every mutation. The server's `connection.readOnly` flag for viewers also rejects their Yjs updates, so comment writes from viewers never reach the document. Limitation: per-comment ownership is enforced by the client store (as documented by BlockNote's `YjsThreadStore`), not by the server beyond read-only versus read-write.
+- Comment authors are resolved through tRPC (`workspaces.resolveMembers`, workspace-scoped) into BlockNote's user store; users who are no longer workspace members fall back to "Unknown member".
 
 ## Authorisation summary
 
@@ -110,8 +116,7 @@ Enforced in two places: tRPC procedures (using `src/domain/permissions`) and Hoc
 
 ## Open items (verify, do not guess)
 
-- **Comments:** BlockNote has a comments feature that needs a thread store. Spike it first (M5). Prefer the Yjs-backed store so threads sync live inside the page document; check the current BlockNote docs for the exact API and for how users are resolved (via tRPC). If it doesn't fit, fall back to a `comments` table with tRPC and refresh on a stateless message.
-- **Hocuspocus API details** (auth context, `readOnly`, stateless broadcast, closing connections) must be checked against the installed version's docs before use.
+- **Hocuspocus API details** (auth context, `readOnly`, stateless broadcast, closing connections) must be checked against the installed version's docs before use. (Verified for M3/M4 against 4.11.0.)
 
 ## How this would scale (README material)
 

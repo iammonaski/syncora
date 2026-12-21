@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { Database, DbExecutor } from "./index";
 import { user, workspaceMembers, workspaces } from "./schema";
 
@@ -87,6 +87,29 @@ export async function listMembers(db: DbExecutor, workspaceId: string) {
     .innerJoin(user, eq(workspaceMembers.userId, user.id))
     .where(eq(workspaceMembers.workspaceId, workspaceId))
     .orderBy(workspaceMembers.joinedAt);
+}
+
+/** Resolve display info for workspace members by id; outsiders are omitted. */
+export async function getMembersByIds(
+  db: DbExecutor,
+  workspaceId: string,
+  userIds: string[]
+) {
+  if (userIds.length === 0) return [];
+  return db
+    .select({
+      userId: user.id,
+      name: user.name,
+      image: user.image,
+    })
+    .from(workspaceMembers)
+    .innerJoin(user, eq(workspaceMembers.userId, user.id))
+    .where(
+      and(
+        eq(workspaceMembers.workspaceId, workspaceId),
+        inArray(user.id, userIds)
+      )
+    );
 }
 
 export async function findWorkspaceByInviteCode(

@@ -9,6 +9,7 @@ import {
   regenerateInviteSchema,
   removeMemberSchema,
   renamePageSchema,
+  resolveMembersSchema,
   workspacePresenceSchema,
   workspaceRoleSchema,
 } from "@/shared/schemas";
@@ -186,5 +187,39 @@ describe("workspace presence awareness validation", () => {
       name: "  Alice ",
     });
     expect(parsed.name).toBe("Alice");
+  });
+});
+
+describe("resolveMembers validation", () => {
+  it("accepts a workspace id and a bounded list of user ids", () => {
+    const parsed = resolveMembersSchema.parse({
+      workspaceId,
+      userIds: [" user-1 ", "user-2"],
+    });
+    expect(parsed).toEqual({
+      workspaceId,
+      userIds: ["user-1", "user-2"],
+    });
+  });
+
+  it("rejects empty lists, blank ids, oversized lists and bad workspace ids", () => {
+    expect(
+      resolveMembersSchema.safeParse({ workspaceId, userIds: [] }).success
+    ).toBe(false);
+    expect(
+      resolveMembersSchema.safeParse({ workspaceId, userIds: ["  "] }).success
+    ).toBe(false);
+    expect(
+      resolveMembersSchema.safeParse({
+        workspaceId,
+        userIds: Array.from({ length: 101 }, (_, index) => `user-${index}`),
+      }).success
+    ).toBe(false);
+    expect(
+      resolveMembersSchema.safeParse({
+        workspaceId: "bad-id",
+        userIds: ["user-1"],
+      }).success
+    ).toBe(false);
   });
 });
