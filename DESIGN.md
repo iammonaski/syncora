@@ -1,6 +1,6 @@
 # DESIGN.md
 
-Calm, spacious, soft and rounded. The page is the focus; the interface gets out of the way. Light and dark mode. Use shadcn components from `src/components/ui`, and the BlockNote shadcn UI (`@blocknote/shadcn`) so the editor inherits our tokens and follows the app's light/dark theme. No other UI library.
+Calm, minimal, standard, and close to Notion's workspace UI. The page is the focus; the interface gets out of the way. Light and dark mode. Use shadcn components from `src/components/ui`, and the BlockNote shadcn UI (`@blocknote/shadcn`) so the editor inherits our tokens and follows the app's light/dark theme. Icons come from **Phosphor** (`@phosphor-icons/react`), never another icon set. No other UI library.
 
 ## Setup
 
@@ -36,25 +36,25 @@ All of these are registered as Tailwind colour utilities (`bg-primary`, `text-de
 
 ## Shape and spacing
 
-Rounded, with a fixed scale. Set `--radius` to `1rem`.
+Compact and quiet. Set `--radius` to `0.75rem`.
 
 | Element | Radius |
 |---|---|
-| Cards, dialogs, popovers, menus | 16px (`rounded-2xl`) |
-| Inputs, selects, search | 12px (`rounded-xl`) |
-| Editor blocks (code, callout, table), tooltips | 8px (`rounded-lg`) |
-| Buttons, badges, avatars, connection pill, cursor labels | fully round (`rounded-full`) |
+| Cards, dialogs, popovers, menus | 12px (`rounded-xl` / `rounded-2xl` where the token maps to it) |
+| Inputs, selects, search, buttons | 8px (`rounded-lg`) |
+| Sidebar rows, menu items, compact icon buttons | 6px (`rounded-md`) |
+| Badges, avatars, presence dots, cursor labels | fully round (`rounded-full`) |
 
-Nested rule: inner radius = outer radius minus the padding between them. Never fully round multi-line containers or the editor surface. Spacing is Tailwind's 4px scale. Prefer borders over shadows; use a light shadow only on menus, popovers and dialogs.
+Nested rule: inner radius = outer radius minus the padding between them. Never fully round multi-line containers or the editor surface. Spacing is Tailwind's 4px scale. Prefer borders over shadows; use a light shadow only on menus, popovers and dialogs. Desktop controls are compact (32–36px); touch targets on mobile are at least 36–40px.
 
 ## Layout
 
 - **Left sidebar** (260px, collapsible, a sheet on mobile): workspace switcher, quick find (Cmd/Ctrl+K), page tree with nesting and expand/collapse, "New page" at the bottom. Each row: emoji icon, title (truncated), small presence dots when others are on that page, a "…" menu and a "+" for a child page on hover.
 - **Top bar:** breadcrumbs, presence avatars for the current page (max 5, then "+N"), connection pill, Share/invite button (owner only), comments toggle.
-- **Page:** centred column, max width about 720px, generous padding. Emoji icon, large title, then the editor. Slash menu for blocks, drag handles on hover, formatting toolbar on selection (from BlockNote).
+- **Page:** centred column, max width about 760px, generous padding. Emoji icon, large auto-resizing title, then the editor blending into the page surface. Slash menu for blocks, drag handles on hover, formatting toolbar on selection (from BlockNote).
 - **Comments:** a side panel (a sheet on mobile) listing threads with the quoted text, replies and resolve.
 - **Members dialog:** list members with avatars and names. Owners can change roles (select), remove members, copy the invite link and regenerate it; non-owners see their role as a read-only label in sentence case.
-- Mobile first. Tap targets at least 40px.
+- Mobile first. Touch targets at least 36–40px on mobile; desktop chrome is compact.
 
 ## Collaboration UI rules
 

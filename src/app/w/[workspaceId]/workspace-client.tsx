@@ -1,324 +1,288 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { isTRPCClientError } from "@trpc/client";
+import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, RefreshCw, UserMinus, Users } from "lucide-react";
+import {
+  CaretRight,
+  FileText,
+  Plus,
+  UsersThree,
+} from "@phosphor-icons/react/dist/ssr";
+import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import { useTRPC } from "@/client/trpc";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { WorkspaceSidebarTrigger } from "@/components/layout/workspace-frame";
+import { MembersDialog } from "@/components/members/members-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { buildTree } from "@/domain/tree";
 import type { WorkspaceRoleValue } from "@/shared/schemas";
 
-const roleItems: Record<WorkspaceRoleValue, string> = {
+const roleLabels: Record<WorkspaceRoleValue, string> = {
   owner: "Owner",
   editor: "Editor",
   viewer: "Viewer",
 };
 
-function roleLabel(role: string): string {
-  return role === "owner" || role === "editor" || role === "viewer"
-    ? roleItems[role]
-    : role;
-}
-
-function isLastOwnerError(error: unknown): boolean {
-  if (!isTRPCClientError(error)) return false;
+function WorkspaceLoading() {
   return (
-    error.data?.code === "BAD_REQUEST" &&
-    error.message.toLowerCase().includes("at least one owner")
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-5 py-10 sm:px-10 sm:py-14">
+      <div className="flex items-start gap-4">
+        <Skeleton className="size-12 rounded-xl" />
+        <div className="flex-1 space-y-2 pt-1">
+          <Skeleton className="h-7 w-56 rounded-lg" />
+          <Skeleton className="h-4 w-32 rounded-md" />
+        </div>
+      </div>
+      <div className="space-y-3 border-t border-border pt-6">
+        <Skeleton className="h-4 w-20 rounded-md" />
+        <Skeleton className="h-14 rounded-lg" />
+        <Skeleton className="h-14 rounded-lg" />
+      </div>
+    </div>
   );
-}
-
-function getInitials(name: string): string {
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
 }
 
 export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
   const trpc = useTRPC();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const [membersOpen, setMembersOpen] = useState(false);
   const workspaceQuery = useQuery(
     trpc.workspaces.get.queryOptions({ workspaceId })
   );
+  const pagesQuery = useQuery(trpc.pages.list.queryOptions({ workspaceId }));
 
-  const changeRole = useMutation(
-    trpc.workspaces.changeMemberRole.mutationOptions({
-      onSuccess: async () => {
+  const createPage = useMutation(
+    trpc.pages.create.mutationOptions({
+      onSuccess: async (created) => {
         await queryClient.invalidateQueries({
-          queryKey: trpc.workspaces.get.queryKey({ workspaceId }),
+          queryKey: trpc.pages.list.queryKey({ workspaceId }),
         });
-        toast.success("Role updated");
+        router.push(`/w/${workspaceId}/p/${created.id}`);
       },
-      onError: (error) =>
-        toast.error(
-          isLastOwnerError(error)
-            ? "A workspace needs at least one owner"
-            : "Couldn't update that role. Try again"
-        ),
+      onError: () => toast.error("Couldn't create that page. Try again"),
     })
   );
 
-  const removeMember = useMutation(
-    trpc.workspaces.removeMember.mutationOptions({
-      onSuccess: async () => {
-        await queryClient.invalidateQueries({
-          queryKey: trpc.workspaces.get.queryKey({ workspaceId }),
-        });
-        toast.success("Member removed");
-      },
-      onError: (error) =>
-        toast.error(
-          isLastOwnerError(error)
-            ? "A workspace needs at least one owner"
-            : "Couldn't remove that member. Try again"
-        ),
-    })
+  const pages = useMemo(() => pagesQuery.data ?? [], [pagesQuery.data]);
+  const tree = useMemo(() => buildTree(pages), [pages]);
+  const pageById = useMemo(
+    () => new Map(pages.map((page) => [page.id, page])),
+    [pages]
   );
-
-  const regenerateInvite = useMutation(
-    trpc.workspaces.regenerateInvite.mutationOptions({
-      onSuccess: async () => {
-        await queryClient.invalidateQueries({
-          queryKey: trpc.workspaces.get.queryKey({ workspaceId }),
-        });
-        toast.success("Invite link regenerated");
-      },
-      onError: () => toast.error("Couldn't regenerate the link. Try again"),
-    })
-  );
-
-  if (workspaceQuery.isLoading) {
-    return (
-      <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 p-4 sm:p-6">
-        <Skeleton className="h-12 rounded-2xl" />
-        <Skeleton className="h-48 rounded-2xl" />
-      </div>
-    );
-  }
-
-  if (workspaceQuery.isError || !workspaceQuery.data) {
-    return (
-      <main className="flex flex-1 items-center justify-center p-4">
-        <Card className="w-full max-w-sm rounded-2xl">
-          <CardHeader>
-            <CardTitle className="text-xl font-medium">
-              Workspace unavailable
-            </CardTitle>
-            <CardDescription>
-              You don&apos;t have access to this workspace
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button
-              render={<Link href="/workspaces">View my workspaces</Link>}
-              nativeButton={false}
-              className="h-10 rounded-full"
-            />
-          </CardContent>
-        </Card>
-      </main>
-    );
-  }
 
   const workspace = workspaceQuery.data;
-  const inviteCode: string | null = workspace.inviteCode ?? null;
-  const isOwner = workspace.role === "owner";
-  const canShareInvite = isOwner && inviteCode !== null;
-  const soleOwner =
-    workspace.members.filter((member) => member.role === "owner").length <= 1;
+  const isOwner = workspace?.role === "owner";
+  const canWrite = workspace?.role === "owner" || workspace?.role === "editor";
+  const workspaceName = workspace?.name ?? "Workspace";
+  const workspaceInitial = workspaceName.trim().charAt(0).toUpperCase() || "W";
 
-  async function handleCopyInvite() {
-    if (inviteCode === null) return;
-    const url = `${window.location.origin}/join/${inviteCode}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success("Invite link copied");
-    } catch {
-      toast.error("Couldn't copy the link. Try again");
-    }
+  function createRootPage() {
+    createPage.mutate({
+      workspaceId,
+      parentId: null,
+      title: "Untitled",
+    });
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 p-4 sm:p-6">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
-        <div>
-          <h1 className="text-2xl font-medium">{workspace.name}</h1>
-          <p className="text-sm text-muted-foreground">
-            {roleLabel(workspace.role)}
-          </p>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-border bg-background/90 px-2.5 backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:px-4">
+        <WorkspaceSidebarTrigger className="shrink-0" />
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm text-muted-foreground">
+          <span className="truncate">Home</span>
         </div>
+        {workspace && (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={isOwner ? "Invite people" : "Members"}
+            onClick={() => setMembersOpen(true)}
+            className="h-8 gap-1.5 rounded-md px-2 text-muted-foreground hover:text-foreground"
+          >
+            <UsersThree className="size-4" />
+            <span className="hidden sm:inline">
+              {isOwner ? "Invite people" : "Members"}
+            </span>
+          </Button>
+        )}
+      </header>
 
-        <Dialog open={membersOpen} onOpenChange={setMembersOpen}>
-          <DialogTrigger
-            render={
-              <Button variant="outline" className="h-10 rounded-full">
-                <Users className="size-4" />
-                Members
-              </Button>
-            }
-          />
-          <DialogContent className="rounded-2xl sm:max-w-lg">
-            <DialogHeader>
-              <DialogTitle>Members</DialogTitle>
-              <DialogDescription>
-                {canShareInvite
-                  ? "Manage access and share the invite link"
-                  : "People with access to this workspace"}
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="space-y-3">
-              {workspace.members.map((member) => {
-                const memberIsSoleOwner = soleOwner && member.role === "owner";
-                return (
-                  <div
-                    key={member.userId}
-                    className="flex flex-wrap items-center justify-between gap-3"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <Avatar className="size-9">
-                        {member.image && (
-                          <AvatarImage src={member.image} alt={member.name} />
-                        )}
-                        <AvatarFallback>
-                          {getInitials(member.name)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="truncate text-sm font-medium">
-                        {member.name}
-                      </span>
-                    </div>
-
-                    {isOwner ? (
-                      <div className="flex items-center gap-2">
-                        <Select
-                          items={roleItems}
-                          value={member.role}
-                          disabled={
-                            memberIsSoleOwner ||
-                            changeRole.isPending ||
-                            removeMember.isPending
-                          }
-                          onValueChange={(value) => {
-                            if (
-                              value === "owner" ||
-                              value === "editor" ||
-                              value === "viewer"
-                            ) {
-                              if (memberIsSoleOwner) return;
-                              changeRole.mutate({
-                                workspaceId,
-                                userId: member.userId,
-                                role: value,
-                              });
-                            }
-                          }}
-                        >
-                          <SelectTrigger
-                            aria-label={`Role for ${member.name}`}
-                            className="h-10 rounded-xl"
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="owner">Owner</SelectItem>
-                            <SelectItem value="editor">Editor</SelectItem>
-                            <SelectItem value="viewer">Viewer</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          onClick={() =>
-                            removeMember.mutate({
-                              workspaceId,
-                              userId: member.userId,
-                            })
-                          }
-                          disabled={
-                            memberIsSoleOwner ||
-                            changeRole.isPending ||
-                            removeMember.isPending
-                          }
-                          aria-label={`Remove ${member.name}`}
-                          title={
-                            memberIsSoleOwner
-                              ? "A workspace needs at least one owner"
-                              : undefined
-                          }
-                          className="size-10 rounded-full"
-                        >
-                          <UserMinus className="size-4" />
-                        </Button>
-                      </div>
-                    ) : (
-                      <span className="text-sm text-muted-foreground">
-                        {roleLabel(member.role)}
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {canShareInvite && (
-              <div className="space-y-3 rounded-xl border border-border p-3">
-                <p className="break-all font-mono text-xs text-muted-foreground">
-                  /join/{inviteCode}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {workspaceQuery.isLoading ? (
+          <WorkspaceLoading />
+        ) : workspaceQuery.isError || !workspace ? (
+          <div className="flex min-h-full items-center justify-center p-6">
+            <div className="flex w-full max-w-sm flex-col items-center gap-3 text-center">
+              <span className="flex size-11 items-center justify-center rounded-xl border border-border bg-muted/50 text-muted-foreground">
+                <FileText className="size-5" />
+              </span>
+              <div className="space-y-1">
+                <h1 className="text-xl font-medium">Workspace unavailable</h1>
+                <p className="text-sm text-muted-foreground">
+                  You don&apos;t have access to this workspace
                 </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    onClick={handleCopyInvite}
-                    className="h-10 rounded-full"
-                  >
-                    <Copy className="size-4" />
-                    Copy invite link
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => regenerateInvite.mutate({ workspaceId })}
-                    disabled={regenerateInvite.isPending}
-                    className="h-10 rounded-full"
-                  >
-                    <RefreshCw className="size-4" />
-                    Regenerate link
-                  </Button>
+              </div>
+              <Button
+                render={<Link href="/workspaces">View my workspaces</Link>}
+                nativeButton={false}
+                className="mt-1 h-9 rounded-lg"
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-5 py-10 sm:px-10 sm:py-14">
+            <section className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex min-w-0 items-start gap-4">
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-foreground text-xl font-medium text-background">
+                  {workspaceInitial}
+                </span>
+                <div className="min-w-0 pt-0.5">
+                  <h1 className="truncate text-2xl font-medium tracking-tight sm:text-3xl">
+                    {workspace.name}
+                  </h1>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {workspace.members.length}{" "}
+                    {workspace.members.length === 1 ? "member" : "members"} ·{" "}
+                    {roleLabels[workspace.role]}
+                  </p>
                 </div>
               </div>
-            )}
-          </DialogContent>
-        </Dialog>
-      </header>
+
+              {canWrite && (
+                <Button
+                  onClick={createRootPage}
+                  disabled={createPage.isPending}
+                  className="h-9 shrink-0 rounded-lg"
+                >
+                  <Plus className="size-4" />
+                  New page
+                </Button>
+              )}
+            </section>
+
+            <section
+              aria-labelledby="workspace-pages-heading"
+              className="border-t border-border pt-6"
+            >
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2
+                  id="workspace-pages-heading"
+                  className="text-sm font-medium"
+                >
+                  Pages
+                </h2>
+                {pages.length > 0 && (
+                  <span className="text-xs text-muted-foreground">
+                    {pages.length} {pages.length === 1 ? "page" : "pages"}
+                  </span>
+                )}
+              </div>
+
+              {pagesQuery.isLoading ? (
+                <div className="space-y-2" aria-hidden="true">
+                  <Skeleton className="h-14 rounded-lg" />
+                  <Skeleton className="h-14 rounded-lg" />
+                  <Skeleton className="h-14 rounded-lg" />
+                </div>
+              ) : pagesQuery.isError ? (
+                <div
+                  className="flex items-center justify-between gap-3 rounded-lg border border-border px-4 py-3"
+                  role="alert"
+                >
+                  <p className="text-sm text-muted-foreground">
+                    Couldn&apos;t load pages
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 rounded-md"
+                    onClick={() => void pagesQuery.refetch()}
+                  >
+                    Try again
+                  </Button>
+                </div>
+              ) : tree.length === 0 ? (
+                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border px-6 py-12 text-center">
+                  <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                    <FileText className="size-5" />
+                  </span>
+                  <p className="mt-3 text-sm font-medium">No pages yet</p>
+                  <p className="mt-1 max-w-xs text-sm text-muted-foreground">
+                    Pages you create will show up here and in the sidebar.
+                  </p>
+                  {canWrite && (
+                    <Button
+                      variant="outline"
+                      onClick={createRootPage}
+                      disabled={createPage.isPending}
+                      className="mt-4 h-9 rounded-lg"
+                    >
+                      <Plus className="size-4" />
+                      Create a page
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <ul className="-mx-3 divide-y divide-border/60">
+                  {tree.map((node) => {
+                    const page = pageById.get(node.id);
+                    const childCount = node.children.length;
+                    const updatedLabel = page
+                      ? `Updated ${formatDistanceToNow(new Date(page.updatedAt), { addSuffix: true })}`
+                      : null;
+                    const detail = [
+                      childCount > 0
+                        ? `${childCount} ${childCount === 1 ? "subpage" : "subpages"}`
+                        : null,
+                      updatedLabel,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ");
+
+                    return (
+                      <li key={node.id}>
+                        <Link
+                          href={`/w/${workspaceId}/p/${node.id}`}
+                          className="group flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        >
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border/70 bg-background text-base">
+                            {node.icon ?? (
+                              <FileText className="size-4 text-muted-foreground" />
+                            )}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium">
+                              {node.title}
+                            </span>
+                            {detail && (
+                              <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                                {detail}
+                              </span>
+                            )}
+                          </span>
+                          <CaretRight className="size-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          </div>
+        )}
+      </div>
+
+      {workspace && (
+        <MembersDialog
+          workspaceId={workspaceId}
+          open={membersOpen}
+          onOpenChange={setMembersOpen}
+        />
+      )}
     </div>
   );
 }

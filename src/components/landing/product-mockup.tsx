@@ -1,6 +1,6 @@
-import { Check, Plus, Search } from "lucide-react";
+import { Check, MagnifyingGlass, Plus } from "@phosphor-icons/react/dist/ssr";
 import { cn } from "@/lib/utils";
-import { presencePalette } from "@/domain/colors";
+import { presencePalette, presenceTextColor } from "@/domain/colors";
 
 const people = [
   { name: "Amara", initials: "AO", color: presencePalette[0] },
@@ -47,18 +47,6 @@ const checklist = [
   { label: "Schedule a team demo", done: false },
 ];
 
-/**
- * Dark or light text for a presence colour, chosen by luminance so white
- * initials stay readable on the lighter palette entries (lime, amber).
- */
-function textColorFor(hex: string): string {
-  const r = parseInt(hex.slice(1, 3), 16) / 255;
-  const g = parseInt(hex.slice(3, 5), 16) / 255;
-  const b = parseInt(hex.slice(5, 7), 16) / 255;
-  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return luminance > 0.6 ? "#1c1917" : "#ffffff";
-}
-
 function Cursor({ name, color }: { name: string; color: string }) {
   return (
     <span className="relative ml-0.5 inline-block align-baseline">
@@ -68,7 +56,7 @@ function Cursor({ name, color }: { name: string; color: string }) {
       />
       <span
         className="absolute -top-5 left-0 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-medium leading-none"
-        style={{ backgroundColor: color, color: textColorFor(color) }}
+        style={{ backgroundColor: color, color: presenceTextColor(color) }}
       >
         {name}
       </span>
@@ -130,7 +118,7 @@ export function ProductMockup() {
           </div>
 
           <div className="mt-2 flex h-8 items-center gap-2 rounded-xl border border-border bg-background px-2 text-xs text-muted-foreground">
-            <Search className="size-3.5" />
+            <MagnifyingGlass className="size-3.5" />
             <span>Quick find</span>
             <kbd className="ml-auto rounded-md border border-border px-1 text-[10px]">
               ⌘K
@@ -162,7 +150,7 @@ export function ProductMockup() {
                     className="flex size-6 items-center justify-center rounded-full text-[10px] font-medium ring-2 ring-card"
                     style={{
                       backgroundColor: person.color,
-                      color: textColorFor(person.color),
+                      color: presenceTextColor(person.color),
                     }}
                   >
                     {person.initials}

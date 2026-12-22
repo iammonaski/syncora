@@ -15,9 +15,9 @@ export function ConnectionPill({ state }: { state: ConnectionPillState }) {
       <span
         aria-hidden="true"
         data-kind={state.kind}
-        className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background px-2.5 text-xs text-foreground"
+        className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border/80 bg-background/60 px-2.5 text-xs text-muted-foreground"
       >
-        <span className={cn("size-2 shrink-0 rounded-full", dotClass)} />
+        <span className={cn("size-1.5 shrink-0 rounded-full", dotClass)} />
         {connectionPillLabel(state)}
       </span>
       <span role="status" aria-live="polite" className="sr-only">

@@ -1,12 +1,12 @@
+import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import {
-  FolderTree,
-  MessageSquare,
-  MousePointer2,
-  PencilLine,
+  ChatCircle,
+  CursorClick,
+  PencilSimpleLine,
   ShieldCheck,
-  WifiOff,
-  type LucideIcon,
-} from "lucide-react";
+  TreeStructure,
+  WifiSlash,
+} from "@phosphor-icons/react/dist/ssr";
 import {
   Card,
   CardContent,
@@ -16,32 +16,32 @@ import {
 } from "@/components/ui/card";
 
 interface Feature {
-  icon: LucideIcon;
+  icon: PhosphorIcon;
   title: string;
   description: string;
 }
 
 const features: Feature[] = [
   {
-    icon: PencilLine,
+    icon: PencilSimpleLine,
     title: "Live editing",
     description:
       "Everyone edits the same page at once. Changes merge cleanly, even when two people type in the same paragraph.",
   },
   {
-    icon: MousePointer2,
+    icon: CursorClick,
     title: "Presence and cursors",
     description:
       "See who is online and where they are typing with named cursors, avatars in the header and presence dots in the sidebar.",
   },
   {
-    icon: WifiOff,
+    icon: WifiSlash,
     title: "Works offline",
     description:
       "Keep writing on a flaky connection. Edits are stored locally and sync as soon as you are back online.",
   },
   {
-    icon: MessageSquare,
+    icon: ChatCircle,
     title: "Comments",
     description:
       "Start a thread on any selection, reply and resolve it together, without leaving the page.",
@@ -53,7 +53,7 @@ const features: Feature[] = [
       "Share a link to invite teammates as editors, and keep control of membership and roles as the workspace owner.",
   },
   {
-    icon: FolderTree,
+    icon: TreeStructure,
     title: "Nested pages",
     description:
       "Organise docs in a tree that grows with the project, with quick find to jump to any page by title.",

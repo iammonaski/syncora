@@ -2,8 +2,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { WorkspaceFrame } from "@/components/layout/workspace-frame";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
-import { Sidebar } from "@/components/sidebar/sidebar";
 import { auth } from "@/server/auth";
 import { WorkspaceClient } from "./workspace-client";
 
@@ -27,24 +27,38 @@ async function WorkspaceGate({
       userId={session.user.id}
       userName={session.user.name}
     >
-      <Sidebar workspaceId={workspaceId} />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <WorkspaceFrame workspaceId={workspaceId}>
         <WorkspaceClient workspaceId={workspaceId} />
-      </div>
+      </WorkspaceFrame>
     </WorkspaceShell>
   );
 }
 
 function WorkspaceSkeleton() {
   return (
-    <div className="flex flex-1">
-      <div className="hidden w-[260px] border-r border-border p-3 md:block">
-        <Skeleton className="h-8 rounded-xl" />
-        <Skeleton className="mt-2 h-8 rounded-xl" />
+    <div className="flex h-svh w-full overflow-hidden bg-background">
+      <div className="hidden w-[260px] shrink-0 flex-col gap-2 border-r border-sidebar-border bg-sidebar p-2 md:flex">
+        <Skeleton className="h-8 rounded-md" />
+        <Skeleton className="h-8 rounded-md" />
+        <Skeleton className="mt-2 h-8 rounded-md" />
       </div>
-      <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 p-4 sm:p-6">
-        <Skeleton className="h-12 rounded-2xl" />
-        <Skeleton className="h-48 rounded-2xl" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-12 shrink-0 items-center border-b border-border px-4">
+          <Skeleton className="h-4 w-40 rounded-md" />
+        </div>
+        <div className="mx-auto w-full max-w-3xl px-5 py-10 sm:px-10 sm:py-14">
+          <div className="flex items-start gap-4">
+            <Skeleton className="size-12 rounded-xl" />
+            <div className="space-y-2 pt-1">
+              <Skeleton className="h-7 w-56 rounded-lg" />
+              <Skeleton className="h-4 w-32 rounded-md" />
+            </div>
+          </div>
+          <div className="mt-8 space-y-3 border-t border-border pt-6">
+            <Skeleton className="h-14 rounded-lg" />
+            <Skeleton className="h-14 rounded-lg" />
+          </div>
+        </div>
       </div>
     </div>
   );

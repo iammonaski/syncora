@@ -22,11 +22,13 @@ export interface WorkspacePresenceValue {
   currentUserId: string;
   users: PresenceUser[];
   provider: HocuspocusProvider | null;
+  accessLost: boolean;
 }
 
 interface WorkspacePresenceSnapshot {
   provider: HocuspocusProvider | null;
   users: PresenceUser[];
+  accessLost: boolean;
 }
 
 interface WorkspacePresenceStore {
@@ -73,6 +75,7 @@ function createWorkspacePresenceStore(
   const serverSnapshot: WorkspacePresenceSnapshot = {
     provider: null,
     users: [],
+    accessLost: false,
   };
   let snapshot = serverSnapshot;
   const listeners = new Set<() => void>();
@@ -95,15 +98,24 @@ function createWorkspacePresenceStore(
       {
         onTerminalClose: () => {
           terminated = true;
+          emit({ provider: nextProvider, users: [], accessLost: true });
         },
       }
     );
 
     const onAwarenessChange = () => {
-      emit({ provider: nextProvider, users: readPresence(nextProvider) });
+      emit({
+        provider: nextProvider,
+        users: readPresence(nextProvider),
+        accessLost: false,
+      });
     };
     const onSynced = () => {
-      emit({ provider: nextProvider, users: readPresence(nextProvider) });
+      emit({
+        provider: nextProvider,
+        users: readPresence(nextProvider),
+        accessLost: false,
+      });
     };
     const onOnline = () => {
       if (!terminated && nextProvider.synced === false) {
@@ -115,10 +127,18 @@ function createWorkspacePresenceStore(
     window.addEventListener("online", onOnline);
 
     provider = nextProvider;
-    emit({ provider: nextProvider, users: readPresence(nextProvider) });
+    emit({
+      provider: nextProvider,
+      users: readPresence(nextProvider),
+      accessLost: false,
+    });
     if (localPresence) {
       nextProvider.awareness?.setLocalState(localPresence);
-      emit({ provider: nextProvider, users: readPresence(nextProvider) });
+      emit({
+        provider: nextProvider,
+        users: readPresence(nextProvider),
+        accessLost: false,
+      });
     }
 
     cleanup = () => {
@@ -173,7 +193,11 @@ function createWorkspacePresenceStore(
     const currentProvider = provider;
     if (!currentProvider) return;
     currentProvider.awareness?.setLocalState(next);
-    emit({ provider: currentProvider, users: readPresence(currentProvider) });
+    emit({
+      provider: currentProvider,
+      users: readPresence(currentProvider),
+      accessLost: false,
+    });
   };
 
   return {
@@ -221,8 +245,9 @@ export function WorkspacePresenceProvider({
       currentUserId: userId,
       users: snapshot.users,
       provider: snapshot.provider,
+      accessLost: snapshot.accessLost,
     }),
-    [userId, snapshot.users, snapshot.provider]
+    [userId, snapshot.users, snapshot.provider, snapshot.accessLost]
   );
 
   return (

@@ -3,13 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { ArrowRight, Plus, SignOut } from "@phosphor-icons/react/dist/ssr";
 import { useState } from "react";
 import { toast } from "sonner";
 import { authClient } from "@/client/auth";
 import { useTRPC } from "@/client/trpc";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -107,13 +106,13 @@ export function WorkspacesClient({
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger
               render={
-                <Button className="h-10 rounded-full">
+                <Button className="h-9 rounded-lg">
                   <Plus className="size-4" />
                   Create workspace
                 </Button>
               }
             />
-            <DialogContent className="rounded-2xl sm:max-w-md">
+            <DialogContent className="sm:max-w-md">
               <form onSubmit={handleCreateSubmit} className="space-y-4">
                 <DialogHeader>
                   <DialogTitle>Create workspace</DialogTitle>
@@ -125,7 +124,7 @@ export function WorkspacesClient({
                   value={workspaceName}
                   onChange={(e) => setWorkspaceName(e.target.value)}
                   placeholder="Team notes"
-                  className="h-10 rounded-xl"
+                  className="h-10 rounded-lg"
                   aria-label="Workspace name"
                   maxLength={80}
                   autoFocus
@@ -136,7 +135,7 @@ export function WorkspacesClient({
                     disabled={
                       createWorkspace.isPending || !workspaceName.trim()
                     }
-                    className="h-10 rounded-full"
+                    className="h-9 rounded-lg"
                   >
                     {createWorkspace.isPending
                       ? "Creating"
@@ -153,11 +152,12 @@ export function WorkspacesClient({
               <AvatarFallback>{getInitials(userName)}</AvatarFallback>
             </Avatar>
             <Button
-              variant="outline"
+              variant="ghost"
               onClick={handleSignOut}
-              className="h-10 rounded-full"
+              className="h-9 rounded-lg px-2.5 text-muted-foreground hover:text-foreground"
             >
-              Sign out
+              <SignOut className="size-4" />
+              <span className="hidden sm:inline">Sign out</span>
             </Button>
           </div>
         </div>
@@ -171,31 +171,39 @@ export function WorkspacesClient({
       ) : workspacesQuery.data && workspacesQuery.data.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2">
           {workspacesQuery.data.map((workspace) => (
-            <Card key={workspace.id} className="rounded-2xl">
+            <Card key={workspace.id} className="rounded-xl">
               <CardHeader className="flex flex-row items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <CardTitle className="text-base font-medium">
-                    {workspace.name}
-                  </CardTitle>
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-foreground text-sm font-medium text-background">
+                    {workspace.name.trim().charAt(0).toUpperCase() || "W"}
+                  </span>
+                  <div className="min-w-0 space-y-0.5">
+                    <CardTitle className="truncate text-base font-medium">
+                      {workspace.name}
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      {roleLabels[workspace.role]}
+                    </CardDescription>
+                  </div>
                 </div>
-                <Badge variant="secondary" className="rounded-full">
-                  {roleLabels[workspace.role]}
-                </Badge>
               </CardHeader>
-              <CardContent className="flex items-center justify-between gap-2">
+              <CardContent className="flex items-center justify-end gap-2">
                 <Button
                   render={
-                    <Link href={`/w/${workspace.id}`}>Open workspace</Link>
+                    <Link href={`/w/${workspace.id}`}>
+                      Open workspace
+                      <ArrowRight className="size-4" />
+                    </Link>
                   }
                   nativeButton={false}
-                  className="h-10 rounded-full"
+                  className="h-9 rounded-lg"
                 />
               </CardContent>
             </Card>
           ))}
         </div>
       ) : (
-        <Card className="rounded-2xl">
+        <Card className="rounded-xl">
           <CardHeader>
             <CardTitle className="text-base font-medium">
               Create your first workspace
@@ -207,7 +215,7 @@ export function WorkspacesClient({
           <CardContent>
             <Button
               onClick={() => setDialogOpen(true)}
-              className="h-10 rounded-full"
+              className="h-9 rounded-lg"
             >
               <Plus className="size-4" />
               Create workspace

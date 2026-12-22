@@ -1,14 +1,19 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import type { BlockNoteEditor } from "@blocknote/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Eye, FileX, WifiSlash, X } from "@phosphor-icons/react/dist/ssr";
 import { toast } from "sonner";
 import { useTRPC } from "@/client/trpc";
 import { useIsDesktop } from "@/client/use-is-desktop";
 import { usePageCollab } from "@/client/use-page-collab";
+import { PageIconPicker } from "@/components/editor/emoji-picker";
+import { AccessLostDialog } from "@/components/layout/access-lost-dialog";
 import { PageTopBar } from "@/components/presence/page-top-bar";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Sheet,
@@ -23,7 +28,7 @@ const CollabEditor = dynamic(
     import("@/components/editor/collab-editor").then((mod) => mod.CollabEditor),
   {
     ssr: false,
-    loading: () => <Skeleton className="min-h-64 rounded-2xl" />,
+    loading: () => <Skeleton className="min-h-64 rounded-lg" />,
   }
 );
 
@@ -36,8 +41,8 @@ const CommentsPanel = dynamic(
     ssr: false,
     loading: () => (
       <div className="space-y-2 p-4">
-        <Skeleton className="h-20 rounded-2xl" />
-        <Skeleton className="h-20 rounded-2xl" />
+        <Skeleton className="h-20 rounded-lg" />
+        <Skeleton className="h-20 rounded-lg" />
       </div>
     ),
   }
@@ -74,6 +79,7 @@ function PageBody({
     base: page.title,
     value: page.title,
   });
+  const titleRef = useRef<HTMLTextAreaElement>(null);
   const title = titleDraft.base === page.title ? titleDraft.value : page.title;
   const canEdit = page.role !== "viewer";
   const handleEditorReady = useCallback(
@@ -87,6 +93,13 @@ function PageBody({
     setTitleDraft({ base: page.title, value });
   }
 
+  useEffect(() => {
+    const element = titleRef.current;
+    if (!element) return;
+    element.style.height = "0px";
+    element.style.height = `${element.scrollHeight}px`;
+  }, [title]);
+
   const refreshAccess = useCallback(() => {
     void Promise.all([
       queryClient.invalidateQueries({
@@ -98,9 +111,25 @@ function PageBody({
     ]);
   }, [queryClient, trpc, pageId, workspaceId]);
 
-  const { connection, pill } = usePageCollab(pageId, {
+  const { connection, pill, accessLost } = usePageCollab(pageId, {
     onAuthenticated: refreshAccess,
   });
+
+  const setPageIcon = useMutation(
+    trpc.pages.setIcon.mutationOptions({
+      onSuccess: async () => {
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: trpc.pages.list.queryKey({ workspaceId }),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: trpc.pages.get.queryKey({ pageId }),
+          }),
+        ]);
+      },
+      onError: () => toast.error("Couldn't save that change. Try again"),
+    })
+  );
 
   const renamePage = useMutation(
     trpc.pages.rename.mutationOptions({
@@ -136,6 +165,7 @@ function PageBody({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageTopBar
+        workspaceId={workspaceId}
         pageId={pageId}
         breadcrumbs={page.breadcrumbs}
         pill={pill}
@@ -143,70 +173,98 @@ function PageBody({
         onToggleComments={() => setCommentsOpen((open) => !open)}
       />
 
-      <div className="flex min-h-0 flex-1">
-        <article className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-6 p-4 sm:p-8">
-          {pill.kind === "offline" && (
-            <p
-              role="status"
-              className="rounded-xl border border-border bg-muted px-3 py-2 text-sm text-muted-foreground"
-            >
-              You&apos;re offline. Changes will sync when you&apos;re back.
-            </p>
-          )}
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div className="min-w-0 flex-1 overflow-y-auto">
+          <article className="mx-auto flex w-full max-w-[760px] flex-col gap-5 px-5 py-8 sm:px-10 sm:py-12 lg:px-14">
+            {pill.kind === "offline" && (
+              <p
+                role="status"
+                className="flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
+              >
+                <WifiSlash className="size-4 shrink-0" />
+                You&apos;re offline. Changes will sync when you&apos;re back.
+              </p>
+            )}
 
-          {!canEdit && (
-            <p
-              role="status"
-              className="rounded-xl border border-border bg-muted px-3 py-2 text-sm text-muted-foreground"
-            >
-              You have view-only access
-            </p>
-          )}
+            {!canEdit && (
+              <p
+                role="status"
+                className="flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
+              >
+                <Eye className="size-4 shrink-0" />
+                You have view-only access
+              </p>
+            )}
 
-          <div className="flex items-start gap-3">
-            <span className="text-4xl" aria-hidden="true">
-              {page.icon ?? "📄"}
-            </span>
-            <input
-              aria-label="Page title"
-              readOnly={!canEdit}
-              className="w-full rounded-xl bg-transparent text-[40px] font-medium leading-tight outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              onBlur={commitTitle}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  event.currentTarget.blur();
+            <div className="flex flex-col">
+              <div className="mb-2">
+                <PageIconPicker
+                  icon={page.icon}
+                  canEdit={canEdit}
+                  pending={setPageIcon.isPending}
+                  onSelect={(icon) => setPageIcon.mutate({ pageId, icon })}
+                />
+              </div>
+              <textarea
+                ref={titleRef}
+                rows={1}
+                aria-label="Page title"
+                placeholder="Untitled"
+                readOnly={!canEdit}
+                maxLength={200}
+                className="w-full resize-none overflow-hidden rounded-lg bg-transparent p-0 text-[32px] font-medium leading-[1.15] tracking-[-0.02em] outline-none placeholder:text-muted-foreground/50 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:text-[40px]"
+                value={title}
+                onChange={(event) =>
+                  setTitle(event.target.value.replace(/\n/g, " "))
                 }
-              }}
-            />
-          </div>
+                onBlur={commitTitle}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    event.currentTarget.blur();
+                  }
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    setTitle(page.title);
+                  }
+                }}
+              />
+            </div>
 
-          {connection ? (
-            <CollabEditor
-              key={connection.id}
-              doc={connection.doc}
-              provider={connection.provider}
-              userId={userId}
-              userName={userName}
-              workspaceId={workspaceId}
-              role={page.role}
-              editable={canEdit}
-              onEditorReady={handleEditorReady}
-            />
-          ) : (
-            <Skeleton className="min-h-64 rounded-2xl" />
-          )}
-        </article>
+            {connection ? (
+              <CollabEditor
+                key={connection.id}
+                doc={connection.doc}
+                provider={connection.provider}
+                userId={userId}
+                userName={userName}
+                workspaceId={workspaceId}
+                role={page.role}
+                editable={canEdit}
+                onEditorReady={handleEditorReady}
+              />
+            ) : (
+              <Skeleton className="min-h-64 rounded-lg" />
+            )}
+          </article>
+        </div>
 
         {commentsOpen && isDesktop && (
           <aside
             aria-label="Comments"
-            className="hidden w-80 shrink-0 flex-col border-l border-border md:flex"
+            className="hidden w-[320px] shrink-0 flex-col border-l border-border bg-background md:flex"
           >
-            <div className="flex items-center border-b border-border px-4 py-3">
+            <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
               <h2 className="text-sm font-medium">Comments</h2>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Close comments"
+                onClick={() => setCommentsOpen(false)}
+                className="size-8 rounded-md text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-4" />
+              </Button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
               <CommentsPanel editor={editor} canComment={canEdit} />
@@ -215,6 +273,14 @@ function PageBody({
         )}
       </div>
 
+      <AccessLostDialog
+        open={accessLost}
+        title="This page is no longer available"
+        description="It may have been deleted, or your access may have been removed."
+        actionLabel="Go to workspace home"
+        actionHref={`/w/${workspaceId}`}
+      />
+
       {commentsOpen && !isDesktop && (
         <Sheet
           open={commentsOpen}
@@ -222,19 +288,34 @@ function PageBody({
             if (!open) setCommentsOpen(false);
           }}
         >
-          <SheetContent side="right" className="w-full sm:max-w-sm">
-            <SheetHeader>
+          <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-sm">
+            <SheetHeader className="border-b border-border px-4 py-3 pr-12">
               <SheetTitle>Comments</SheetTitle>
               <SheetDescription className="sr-only">
                 Comment threads for this page
               </SheetDescription>
             </SheetHeader>
-            <div className="min-h-0 flex-1 overflow-y-auto px-2">
+            <div className="min-h-0 flex-1 overflow-y-auto p-2">
               <CommentsPanel editor={editor} canComment={canEdit} />
             </div>
           </SheetContent>
         </Sheet>
       )}
+    </div>
+  );
+}
+
+function PageLoadingSkeleton() {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex h-12 shrink-0 items-center border-b border-border px-4">
+        <Skeleton className="h-4 w-40 rounded-md" />
+      </div>
+      <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col gap-5 px-5 py-8 sm:px-10 sm:py-12 lg:px-14">
+        <Skeleton className="size-10 rounded-lg" />
+        <Skeleton className="h-10 w-2/3 rounded-lg" />
+        <Skeleton className="h-48 rounded-lg" />
+      </div>
     </div>
   );
 }
@@ -254,21 +335,30 @@ export function PageClient({
   const pageQuery = useQuery(trpc.pages.get.queryOptions({ pageId }));
 
   if (pageQuery.isLoading) {
-    return (
-      <div className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-4 p-4 sm:p-8">
-        <Skeleton className="h-12 w-2/3 rounded-2xl" />
-        <Skeleton className="h-48 rounded-2xl" />
-      </div>
-    );
+    return <PageLoadingSkeleton />;
   }
 
   if (pageQuery.isError || !pageQuery.data) {
     return (
-      <div className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-2 p-4 sm:p-8">
-        <h1 className="text-2xl font-medium">Page unavailable</h1>
-        <p className="text-sm text-muted-foreground">
-          This page may have been deleted or you may not have access
-        </p>
+      <div className="flex flex-1 items-center justify-center p-6">
+        <div className="flex w-full max-w-sm flex-col items-center gap-3 text-center">
+          <span className="flex size-11 items-center justify-center rounded-xl border border-border bg-muted/50 text-muted-foreground">
+            <FileX className="size-5" />
+          </span>
+          <div className="space-y-1">
+            <h1 className="text-xl font-medium">Page unavailable</h1>
+            <p className="text-sm text-muted-foreground">
+              This page may have been deleted or you may not have access
+            </p>
+          </div>
+          <Button
+            render={
+              <Link href={`/w/${workspaceId}`}>Go to workspace home</Link>
+            }
+            nativeButton={false}
+            className="mt-1 h-9 rounded-lg"
+          />
+        </div>
       </div>
     );
   }

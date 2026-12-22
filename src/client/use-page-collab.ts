@@ -22,6 +22,7 @@ export interface PageCollabConnection {
 export interface PageCollabState {
   connection: PageCollabConnection | null;
   pill: ConnectionPillState;
+  accessLost: boolean;
 }
 
 interface PageCollabSnapshot {
@@ -29,6 +30,7 @@ interface PageCollabSnapshot {
   status: ConnectionStatus;
   synced: boolean;
   unsyncedChanges: number;
+  accessLost: boolean;
 }
 
 interface PageCollabStore {
@@ -42,6 +44,7 @@ const serverSnapshot: PageCollabSnapshot = {
   status: "connecting",
   synced: false,
   unsyncedChanges: 0,
+  accessLost: false,
 };
 
 function parseStatus(value: unknown): ConnectionStatus | null {
@@ -94,6 +97,7 @@ function createPageCollabStore(pageId: string): PageCollabStore {
     const provider = createCollabProvider(documentName, doc, {
       onTerminalClose: () => {
         terminated = true;
+        emit({ accessLost: true });
       },
     });
 
@@ -133,6 +137,7 @@ function createPageCollabStore(pageId: string): PageCollabStore {
       status: "connecting",
       synced: false,
       unsyncedChanges: provider.unsyncedChanges,
+      accessLost: false,
     });
 
     cleanup = () => {
@@ -226,5 +231,9 @@ export function usePageCollab(
     unsyncedChanges: snapshot.unsyncedChanges,
   });
 
-  return { connection: snapshot.connection, pill };
+  return {
+    connection: snapshot.connection,
+    pill,
+    accessLost: snapshot.accessLost,
+  };
 }

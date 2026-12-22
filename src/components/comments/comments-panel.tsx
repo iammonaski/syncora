@@ -20,13 +20,17 @@ import {
 import "@blocknote/shadcn/style.css";
 import { useTheme } from "next-themes";
 import { useMemo } from "react";
+import { ChatCircle } from "@phosphor-icons/react/dist/ssr";
 import { Skeleton } from "@/components/ui/skeleton";
 
 function EmptyComments({ canComment }: { canComment: boolean }) {
   return (
-    <div className="flex flex-col gap-1 p-4 text-sm">
+    <div className="flex flex-col items-center gap-2 px-6 py-10 text-center text-sm">
+      <span className="flex size-9 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+        <ChatCircle className="size-4" />
+      </span>
       <p className="font-medium">No comments yet</p>
-      <p className="text-muted-foreground">
+      <p className="max-w-[220px] text-xs leading-relaxed text-muted-foreground">
         {canComment
           ? "Select text in the page and choose Comment to start a thread."
           : "Comments on this page will appear here."}
@@ -99,8 +103,8 @@ export function CommentsPanel({
   if (!editor || !contextValue) {
     return (
       <div className="space-y-2 p-4">
-        <Skeleton className="h-20 rounded-2xl" />
-        <Skeleton className="h-20 rounded-2xl" />
+        <Skeleton className="h-20 rounded-lg" />
+        <Skeleton className="h-20 rounded-lg" />
       </div>
     );
   }

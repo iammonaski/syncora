@@ -1,22 +1,34 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ChevronDown,
-  ChevronRight,
+  ArrowsOutCardinal,
+  CaretDown,
+  CaretRight,
+  CaretUpDown,
+  DotsThree,
+  FilePlus,
   FileText,
-  MoreHorizontal,
+  House,
+  MagnifyingGlass,
+  PencilSimple,
   Plus,
-  Search,
-  Trash2,
-} from "lucide-react";
+  SidebarSimple,
+  SquaresFour,
+  Trash,
+  UsersThree,
+} from "@phosphor-icons/react/dist/ssr";
 import { toast } from "sonner";
 import { useTRPC } from "@/client/trpc";
 import { getPageIdFromPathname } from "@/client/paths";
+import { cn } from "@/lib/utils";
 import { treeChangedMessageSchema } from "@/shared/schemas";
 import { useWorkspacePresence } from "@/components/presence/workspace-presence";
+import { MembersDialog } from "@/components/members/members-dialog";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import {
   CommandDialog,
@@ -37,6 +49,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -101,13 +114,24 @@ function collectDescendantIds(node: TreePageNode): string[] {
   return ids;
 }
 
-export function Sidebar({ workspaceId }: { workspaceId: string }) {
+export function Sidebar({
+  workspaceId,
+  className,
+  onCollapse,
+  onNavigate,
+}: {
+  workspaceId: string;
+  className?: string;
+  onCollapse?: () => void;
+  onNavigate?: () => void;
+}) {
   const trpc = useTRPC();
   const router = useRouter();
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [findOpen, setFindOpen] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [moveTarget, setMoveTarget] = useState<MoveTarget | null>(null);
@@ -121,6 +145,12 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
   const { provider, users, currentUserId } = useWorkspacePresence();
 
   const currentPageId = getPageIdFromPathname(pathname, workspaceId);
+  const isHome = pathname === `/w/${workspaceId}`;
+  const workspaceName = workspaceQuery.data?.name ?? "Workspace";
+  const workspaceInitial = workspaceName.trim().charAt(0).toUpperCase() || "W";
+  const canWrite =
+    workspaceQuery.data?.role === "owner" ||
+    workspaceQuery.data?.role === "editor";
 
   const invalidateTree = useCallback(async () => {
     await Promise.all([
@@ -181,6 +211,7 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
           const parentId = created.parentId;
           setExpanded((prev) => new Set(prev).add(parentId));
         }
+        onNavigate?.();
         router.push(`/w/${workspaceId}/p/${created.id}`);
       },
       onError: () => toast.error("Couldn't create that page. Try again"),
@@ -210,6 +241,7 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
           },
         });
         if (currentPageId && result.deletedIds.includes(currentPageId)) {
+          onNavigate?.();
           router.push(`/w/${workspaceId}`);
         }
       },
@@ -261,9 +293,6 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
     () => groupPresenceByPage(users, { excludeUserId: currentUserId }),
     [users, currentUserId]
   );
-  const canWrite =
-    workspaceQuery.data?.role === "owner" ||
-    workspaceQuery.data?.role === "editor";
 
   const moveDestinations = useMemo<DestinationOption[]>(() => {
     if (!moveTarget) return [];
@@ -415,8 +444,13 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
         data-tree-item-id={node.id}
       >
         <div
-          className="group flex items-center gap-1 rounded-xl pr-1"
-          style={{ paddingLeft: `${depth * 12}px` }}
+          className={cn(
+            "group flex h-9 items-center gap-0.5 rounded-md pr-1 transition-colors md:h-8",
+            isCurrent
+              ? "bg-sidebar-accent text-sidebar-accent-foreground"
+              : "hover:bg-sidebar-accent/70"
+          )}
+          style={{ paddingLeft: `${depth * 12 + 2}px` }}
         >
           {hasChildren ? (
             <button
@@ -426,17 +460,17 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
                 isExpanded ? `Collapse ${node.title}` : `Expand ${node.title}`
               }
               aria-expanded={isExpanded}
-              className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none md:size-6"
               onClick={() => toggleExpanded(node.id)}
             >
               {isExpanded ? (
-                <ChevronDown className="size-4" />
+                <CaretDown className="size-3.5" />
               ) : (
-                <ChevronRight className="size-4" />
+                <CaretRight className="size-3.5" />
               )}
             </button>
           ) : (
-            <span className="size-10 shrink-0" aria-hidden="true" />
+            <span className="size-7 shrink-0 md:size-6" aria-hidden="true" />
           )}
 
           {isRenaming ? (
@@ -452,7 +486,7 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
                 }
                 if (event.key === "Escape") setRenamingId(null);
               }}
-              className="h-10 min-w-0 flex-1 rounded-xl"
+              className="h-8 min-w-0 flex-1 rounded-md border-sidebar-border bg-background px-1.5 text-sm"
               aria-label="Page title"
             />
           ) : (
@@ -460,14 +494,26 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
               type="button"
               data-tree-label="true"
               aria-current={isCurrent ? "page" : undefined}
-              className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-xl px-1 py-1.5 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              onClick={() => router.push(`/w/${workspaceId}/p/${node.id}`)}
+              className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 text-left text-sm focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+              onClick={() => {
+                onNavigate?.();
+                router.push(`/w/${workspaceId}/p/${node.id}`);
+              }}
               onDoubleClick={() => {
                 if (canWrite) startRename(node.id, node.title);
               }}
             >
-              <span aria-hidden="true">{node.icon ?? "📄"}</span>
-              <span className="truncate">{node.title}</span>
+              <span
+                aria-hidden="true"
+                className="flex size-4 shrink-0 items-center justify-center text-[15px] leading-none"
+              >
+                {node.icon ?? (
+                  <FileText className="size-4 text-muted-foreground" />
+                )}
+              </span>
+              <span className={cn("truncate", isCurrent && "font-medium")}>
+                {node.title}
+              </span>
             </button>
           )}
 
@@ -476,74 +522,88 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
               role="img"
               aria-label={`Viewing: ${viewerNames}`}
               title={`Viewing: ${viewerNames}`}
-              className="flex shrink-0 items-center gap-0.5"
+              className="mr-0.5 flex shrink-0 items-center gap-0.5"
             >
               {viewers.slice(0, 3).map((viewer) => (
                 <span
                   key={viewer.userId}
                   aria-hidden="true"
-                  className="size-2 rounded-full"
+                  className="size-1.5 rounded-full"
                   style={{ backgroundColor: viewer.color }}
                 />
               ))}
             </span>
           )}
 
-          {canWrite && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`Add child page to ${node.title}`}
-              className="size-10 shrink-0 rounded-full opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
-              onClick={() =>
-                createPage.mutate({
-                  workspaceId,
-                  parentId: node.id,
-                  title: "Untitled",
-                })
-              }
-            >
-              <Plus className="size-4" />
-            </Button>
-          )}
-
-          {canWrite && (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Actions for ${node.title}`}
-                    className="size-10 shrink-0 rounded-full"
-                  />
+          {canWrite && !isRenaming && (
+            <>
+              <button
+                type="button"
+                aria-label={`Add child page to ${node.title}`}
+                title="Add subpage"
+                className="hidden size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-colors hover:bg-background/70 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none group-hover:opacity-100 group-focus-within:opacity-100 md:inline-flex"
+                onClick={() =>
+                  createPage.mutate({
+                    workspaceId,
+                    parentId: node.id,
+                    title: "Untitled",
+                  })
                 }
               >
-                <MoreHorizontal className="size-4" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuItem
-                  onClick={() => startRename(node.id, node.title)}
+                <Plus className="size-3.5" />
+              </button>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <button
+                      type="button"
+                      aria-label={`Actions for ${node.title}`}
+                      className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none md:size-6 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+                    />
+                  }
                 >
-                  Rename
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => openMoveDialog(node)}>
-                  Move
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => deletePage.mutate({ pageId: node.id })}
-                >
-                  <Trash2 className="size-4" />
-                  Delete
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                  <DotsThree className="size-4" weight="bold" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuItem
+                    onClick={() => startRename(node.id, node.title)}
+                  >
+                    <PencilSimple className="size-4" />
+                    Rename
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      createPage.mutate({
+                        workspaceId,
+                        parentId: node.id,
+                        title: "Untitled",
+                      })
+                    }
+                  >
+                    <FilePlus className="size-4" />
+                    New subpage
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => openMoveDialog(node)}>
+                    <ArrowsOutCardinal className="size-4" />
+                    Move
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => deletePage.mutate({ pageId: node.id })}
+                  >
+                    <Trash className="size-4" />
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
           )}
         </div>
 
         {hasChildren && isExpanded && (
-          <ul role="group">
+          <ul role="group" className="space-y-0.5">
             {node.children.map((child) => renderNode(child, depth + 1))}
           </ul>
         )}
@@ -552,60 +612,201 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
   }
 
   return (
-    <aside className="flex w-full max-w-[260px] flex-col gap-3 border-r border-border p-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium">Pages</span>
-        <div className="flex items-center gap-1">
+    <aside
+      aria-label="Sidebar"
+      className={cn(
+        "flex h-full min-h-0 w-full max-w-[260px] flex-col bg-sidebar text-sidebar-foreground",
+        className
+      )}
+    >
+      <div className="flex h-11 shrink-0 items-center gap-0.5 px-2">
+        <Link
+          href={`/w/${workspaceId}`}
+          onClick={onNavigate}
+          className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 text-sm font-medium transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+        >
+          <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-foreground text-[10px] font-medium text-background">
+            {workspaceInitial}
+          </span>
+          <span className="truncate">{workspaceName}</span>
+        </Link>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Workspace menu"
+                className="size-7 rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"
+              />
+            }
+          >
+            <CaretUpDown className="size-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuItem
+              onClick={() => {
+                onNavigate?.();
+                router.push(`/w/${workspaceId}`);
+              }}
+            >
+              <House className="size-4" />
+              Workspace home
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setMembersOpen(true)}>
+              <UsersThree className="size-4" />
+              Members
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={() => {
+                onNavigate?.();
+                router.push("/workspaces");
+              }}
+            >
+              <SquaresFour className="size-4" />
+              All workspaces
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {onCollapse && (
           <Button
             variant="ghost"
             size="icon"
-            aria-label="Find a page"
-            className="size-10 rounded-full"
-            onClick={() => setFindOpen(true)}
+            aria-label="Collapse sidebar"
+            onClick={onCollapse}
+            className="hidden size-7 rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground md:inline-flex"
           >
-            <Search className="size-4" />
+            <SidebarSimple className="size-4" />
           </Button>
-        </div>
+        )}
       </div>
 
-      {pagesQuery.isLoading ? (
-        <div className="space-y-2">
-          <Skeleton className="h-10 rounded-xl" />
-          <Skeleton className="h-10 rounded-xl" />
-          <Skeleton className="h-10 rounded-xl" />
-        </div>
-      ) : tree.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {canWrite ? "Create your first page to get started" : "No pages yet"}
-        </p>
-      ) : (
-        <ul
-          role="tree"
-          aria-label="Pages"
-          className="space-y-0.5"
-          onKeyDown={handleTreeKeyDown}
+      <div className="px-2 pb-2">
+        <button
+          type="button"
+          onClick={() => setFindOpen(true)}
+          className="flex h-9 w-full items-center gap-2 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none md:h-8"
         >
-          {tree.map((node) => renderNode(node, 0))}
-        </ul>
-      )}
+          <MagnifyingGlass className="size-4 shrink-0" />
+          <span className="flex-1 truncate text-left">Search</span>
+          <kbd className="rounded border border-sidebar-border bg-background/60 px-1.5 py-0.5 font-sans text-[10px] leading-none text-muted-foreground">
+            ⌘K
+          </kbd>
+        </button>
+      </div>
 
-      {canWrite && (
-        <Button
-          variant="outline"
-          className="mt-auto h-10 rounded-full"
-          onClick={() =>
-            createPage.mutate({
-              workspaceId,
-              parentId: null,
-              title: "Untitled",
-            })
-          }
-          disabled={createPage.isPending}
-        >
-          <Plus className="size-4" />
-          New page
-        </Button>
-      )}
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+        <nav aria-label="Workspace">
+          <Link
+            href={`/w/${workspaceId}`}
+            onClick={onNavigate}
+            aria-current={isHome ? "page" : undefined}
+            className={cn(
+              "flex h-9 items-center gap-2 rounded-md px-2 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none md:h-8",
+              isHome
+                ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                : "text-sidebar-foreground/80 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
+            )}
+          >
+            <House className="size-4 shrink-0 text-muted-foreground" />
+            <span className="truncate">Home</span>
+          </Link>
+        </nav>
+
+        <div className="mt-4 flex h-7 items-center justify-between px-2">
+          <span className="text-xs font-medium text-muted-foreground">
+            Pages
+          </span>
+          {canWrite && (
+            <button
+              type="button"
+              aria-label="New page"
+              title="New page"
+              onClick={() =>
+                createPage.mutate({
+                  workspaceId,
+                  parentId: null,
+                  title: "Untitled",
+                })
+              }
+              disabled={createPage.isPending}
+              className="flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none disabled:opacity-50"
+            >
+              <Plus className="size-3.5" />
+            </button>
+          )}
+        </div>
+
+        {pagesQuery.isLoading ? (
+          <div className="space-y-1.5 px-1 pt-1" aria-hidden="true">
+            <Skeleton className="h-8 rounded-md" />
+            <Skeleton className="h-8 rounded-md" />
+            <Skeleton className="h-8 rounded-md" />
+          </div>
+        ) : pagesQuery.isError ? (
+          <div className="space-y-2 px-2 py-1" role="alert">
+            <p className="text-xs text-muted-foreground">
+              Couldn&apos;t load pages
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 rounded-md"
+              onClick={() => void pagesQuery.refetch()}
+            >
+              Try again
+            </Button>
+          </div>
+        ) : tree.length === 0 ? (
+          <div className="mx-1 mt-1 rounded-lg border border-dashed border-sidebar-border px-3 py-4">
+            <p className="text-xs font-medium">
+              {canWrite ? "No pages yet" : "No pages"}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              {canWrite
+                ? "Create a page to start writing."
+                : "Pages shared in this workspace will appear here."}
+            </p>
+          </div>
+        ) : (
+          <ul
+            role="tree"
+            aria-label="Pages"
+            className="mt-0.5 space-y-0.5"
+            onKeyDown={handleTreeKeyDown}
+          >
+            {tree.map((node) => renderNode(node, 0))}
+          </ul>
+        )}
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1 border-t border-sidebar-border p-2">
+        {canWrite ? (
+          <button
+            type="button"
+            onClick={() =>
+              createPage.mutate({
+                workspaceId,
+                parentId: null,
+                title: "Untitled",
+              })
+            }
+            disabled={createPage.isPending}
+            className="flex h-9 flex-1 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none disabled:opacity-50 md:h-8"
+          >
+            <Plus className="size-4" />
+            New page
+          </button>
+        ) : (
+          <span className="flex-1 px-2 text-xs text-muted-foreground">
+            View only
+          </span>
+        )}
+        <ThemeToggle />
+      </div>
 
       <Dialog
         open={moveTarget !== null}
@@ -613,7 +814,7 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
           if (!open) setMoveTarget(null);
         }}
       >
-        <DialogContent className="rounded-2xl sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <form onSubmit={handleMoveSubmit} className="space-y-4">
             <DialogHeader>
               <DialogTitle>Move page</DialogTitle>
@@ -635,7 +836,7 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
                 >
                   <SelectTrigger
                     aria-label="Move destination"
-                    className="h-10 w-full rounded-xl"
+                    className="h-9 w-full rounded-lg"
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -665,7 +866,7 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
                 >
                   <SelectTrigger
                     aria-label="Move position"
-                    className="h-10 w-full rounded-xl"
+                    className="h-9 w-full rounded-lg"
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -681,14 +882,14 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
               <Button
                 type="button"
                 variant="outline"
-                className="h-10 rounded-full"
+                className="h-9 rounded-lg"
                 onClick={() => setMoveTarget(null)}
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                className="h-10 rounded-full"
+                className="h-9 rounded-lg"
                 disabled={movePage.isPending || moveTarget === null}
               >
                 Move page
@@ -713,15 +914,29 @@ export function Sidebar({ workspaceId }: { workspaceId: string }) {
               value={`${page.title} ${page.id}`}
               onSelect={() => {
                 setFindOpen(false);
+                onNavigate?.();
                 router.push(`/w/${workspaceId}/p/${page.id}`);
               }}
             >
-              <FileText className="size-4" />
-              {page.title}
+              <span
+                aria-hidden="true"
+                className="flex size-4 shrink-0 items-center justify-center text-[15px] leading-none"
+              >
+                {page.icon ?? (
+                  <FileText className="size-4 text-muted-foreground" />
+                )}
+              </span>
+              <span className="truncate">{page.title}</span>
             </CommandItem>
           ))}
         </CommandList>
       </CommandDialog>
+
+      <MembersDialog
+        workspaceId={workspaceId}
+        open={membersOpen}
+        onOpenChange={setMembersOpen}
+      />
     </aside>
   );
 }

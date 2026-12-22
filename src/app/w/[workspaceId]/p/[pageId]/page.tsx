@@ -2,8 +2,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { WorkspaceFrame } from "@/components/layout/workspace-frame";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
-import { Sidebar } from "@/components/sidebar/sidebar";
 import { auth } from "@/server/auth";
 import { PageClient } from "./page-client";
 
@@ -29,24 +29,36 @@ async function PageGate({
       userId={session.user.id}
       userName={session.user.name}
     >
-      <Sidebar workspaceId={workspaceId} />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <WorkspaceFrame workspaceId={workspaceId}>
         <PageClient
           workspaceId={workspaceId}
           pageId={pageId}
           userId={session.user.id}
           userName={session.user.name}
         />
-      </div>
+      </WorkspaceFrame>
     </WorkspaceShell>
   );
 }
 
 function PageSkeleton() {
   return (
-    <div className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-4 p-4 sm:p-8">
-      <Skeleton className="h-12 w-2/3 rounded-2xl" />
-      <Skeleton className="h-48 rounded-2xl" />
+    <div className="flex h-svh w-full overflow-hidden bg-background">
+      <div className="hidden w-[260px] shrink-0 flex-col gap-2 border-r border-sidebar-border bg-sidebar p-2 md:flex">
+        <Skeleton className="h-8 rounded-md" />
+        <Skeleton className="h-8 rounded-md" />
+        <Skeleton className="mt-2 h-8 rounded-md" />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-12 shrink-0 items-center border-b border-border px-4">
+          <Skeleton className="h-4 w-40 rounded-md" />
+        </div>
+        <div className="mx-auto w-full max-w-[760px] px-5 py-8 sm:px-10 sm:py-12 lg:px-14">
+          <Skeleton className="size-10 rounded-lg" />
+          <Skeleton className="mt-3 h-10 w-2/3 rounded-lg" />
+          <Skeleton className="mt-5 h-48 rounded-lg" />
+        </div>
+      </div>
     </div>
   );
 }
