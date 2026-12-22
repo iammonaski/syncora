@@ -52,7 +52,7 @@ export function Hero({ signedIn }: HeroProps) {
         <div className="relative mt-12 w-full sm:mt-16">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-8 top-8 -z-10 h-full rounded-3xl bg-primary/5 blur-2xl"
+            className="pointer-events-none absolute inset-x-8 top-8 -z-10 h-full rounded-[2rem] bg-primary/5 blur-2xl"
           />
           <ProductMockup />
         </div>

@@ -445,7 +445,7 @@ export function Sidebar({
       >
         <div
           className={cn(
-            "group flex h-9 items-center gap-0.5 rounded-md pr-1 transition-colors md:h-8",
+            "group flex h-9 items-center gap-0.5 rounded-xl pr-1 transition-colors md:h-8",
             isCurrent
               ? "bg-sidebar-accent text-sidebar-accent-foreground"
               : "hover:bg-sidebar-accent/70"
@@ -460,7 +460,7 @@ export function Sidebar({
                 isExpanded ? `Collapse ${node.title}` : `Expand ${node.title}`
               }
               aria-expanded={isExpanded}
-              className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none md:size-6"
+              className="flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none md:size-6"
               onClick={() => toggleExpanded(node.id)}
             >
               {isExpanded ? (
@@ -486,7 +486,7 @@ export function Sidebar({
                 }
                 if (event.key === "Escape") setRenamingId(null);
               }}
-              className="h-8 min-w-0 flex-1 rounded-md border-sidebar-border bg-background px-1.5 text-sm"
+              className="h-8 min-w-0 flex-1 rounded-lg border-sidebar-border bg-background px-1.5 text-sm"
               aria-label="Page title"
             />
           ) : (
@@ -494,7 +494,7 @@ export function Sidebar({
               type="button"
               data-tree-label="true"
               aria-current={isCurrent ? "page" : undefined}
-              className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 text-left text-sm focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+              className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1 text-left text-sm focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
               onClick={() => {
                 onNavigate?.();
                 router.push(`/w/${workspaceId}/p/${node.id}`);
@@ -541,7 +541,7 @@ export function Sidebar({
                 type="button"
                 aria-label={`Add child page to ${node.title}`}
                 title="Add subpage"
-                className="hidden size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-colors hover:bg-background/70 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none group-hover:opacity-100 group-focus-within:opacity-100 md:inline-flex"
+                className="hidden size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground opacity-0 transition-colors hover:bg-background/70 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none group-hover:opacity-100 group-focus-within:opacity-100 md:inline-flex"
                 onClick={() =>
                   createPage.mutate({
                     workspaceId,
@@ -559,7 +559,7 @@ export function Sidebar({
                     <button
                       type="button"
                       aria-label={`Actions for ${node.title}`}
-                      className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none md:size-6 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+                      className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none md:size-6 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
                     />
                   }
                 >
@@ -623,9 +623,9 @@ export function Sidebar({
         <Link
           href={`/w/${workspaceId}`}
           onClick={onNavigate}
-          className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 text-sm font-medium transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+          className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-xl px-1.5 text-sm font-medium transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
         >
-          <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-foreground text-[10px] font-medium text-background">
+          <span className="flex size-5 shrink-0 items-center justify-center rounded-lg bg-foreground text-[10px] font-medium text-background">
             {workspaceInitial}
           </span>
           <span className="truncate">{workspaceName}</span>
@@ -638,7 +638,7 @@ export function Sidebar({
                 variant="ghost"
                 size="icon"
                 aria-label="Workspace menu"
-                className="size-7 rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"
+                className="size-7 rounded-full text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"
               />
             }
           >
@@ -677,7 +677,7 @@ export function Sidebar({
             size="icon"
             aria-label="Collapse sidebar"
             onClick={onCollapse}
-            className="hidden size-7 rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground md:inline-flex"
+            className="hidden size-7 rounded-full text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground md:inline-flex"
           >
             <SidebarSimple className="size-4" />
           </Button>
@@ -688,7 +688,7 @@ export function Sidebar({
         <button
           type="button"
           onClick={() => setFindOpen(true)}
-          className="flex h-9 w-full items-center gap-2 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none md:h-8"
+          className="flex h-9 w-full items-center gap-2 rounded-xl px-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none md:h-8"
         >
           <MagnifyingGlass className="size-4 shrink-0" />
           <span className="flex-1 truncate text-left">Search</span>
@@ -705,7 +705,7 @@ export function Sidebar({
             onClick={onNavigate}
             aria-current={isHome ? "page" : undefined}
             className={cn(
-              "flex h-9 items-center gap-2 rounded-md px-2 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none md:h-8",
+              "flex h-9 items-center gap-2 rounded-xl px-2 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none md:h-8",
               isHome
                 ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
                 : "text-sidebar-foreground/80 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
@@ -733,7 +733,7 @@ export function Sidebar({
                 })
               }
               disabled={createPage.isPending}
-              className="flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none disabled:opacity-50"
+              className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none disabled:opacity-50"
             >
               <Plus className="size-3.5" />
             </button>
@@ -742,9 +742,9 @@ export function Sidebar({
 
         {pagesQuery.isLoading ? (
           <div className="space-y-1.5 px-1 pt-1" aria-hidden="true">
-            <Skeleton className="h-8 rounded-md" />
-            <Skeleton className="h-8 rounded-md" />
-            <Skeleton className="h-8 rounded-md" />
+            <Skeleton className="h-8 rounded-lg" />
+            <Skeleton className="h-8 rounded-lg" />
+            <Skeleton className="h-8 rounded-lg" />
           </div>
         ) : pagesQuery.isError ? (
           <div className="space-y-2 px-2 py-1" role="alert">
@@ -754,14 +754,14 @@ export function Sidebar({
             <Button
               variant="outline"
               size="sm"
-              className="h-8 rounded-md"
+              className="h-8 rounded-full"
               onClick={() => void pagesQuery.refetch()}
             >
               Try again
             </Button>
           </div>
         ) : tree.length === 0 ? (
-          <div className="mx-1 mt-1 rounded-lg border border-dashed border-sidebar-border px-3 py-4">
+          <div className="mx-1 mt-1 rounded-2xl border border-dashed border-sidebar-border px-3 py-4">
             <p className="text-xs font-medium">
               {canWrite ? "No pages yet" : "No pages"}
             </p>
@@ -795,7 +795,7 @@ export function Sidebar({
               })
             }
             disabled={createPage.isPending}
-            className="flex h-9 flex-1 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none disabled:opacity-50 md:h-8"
+            className="flex h-9 flex-1 items-center gap-2 rounded-xl px-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none disabled:opacity-50 md:h-8"
           >
             <Plus className="size-4" />
             New page
@@ -836,7 +836,7 @@ export function Sidebar({
                 >
                   <SelectTrigger
                     aria-label="Move destination"
-                    className="h-9 w-full rounded-lg"
+                    className="h-9 w-full rounded-full"
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -866,7 +866,7 @@ export function Sidebar({
                 >
                   <SelectTrigger
                     aria-label="Move position"
-                    className="h-9 w-full rounded-lg"
+                    className="h-9 w-full rounded-full"
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -882,14 +882,14 @@ export function Sidebar({
               <Button
                 type="button"
                 variant="outline"
-                className="h-9 rounded-lg"
+                className="h-9 rounded-full"
                 onClick={() => setMoveTarget(null)}
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                className="h-9 rounded-lg"
+                className="h-9 rounded-full"
                 disabled={movePage.isPending || moveTarget === null}
               >
                 Move page

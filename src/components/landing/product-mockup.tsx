@@ -75,7 +75,7 @@ function TreeItem({
     <li>
       <div
         className={cn(
-          "flex h-8 items-center gap-2 rounded-lg px-2 text-xs",
+          "flex h-8 items-center gap-2 rounded-xl px-2 text-xs",
           nested && "pl-5",
           item.active
             ? "bg-muted font-medium text-foreground"
@@ -106,7 +106,7 @@ export function ProductMockup() {
   return (
     <div
       aria-hidden="true"
-      className="overflow-hidden rounded-2xl border border-border bg-card text-left"
+      className="overflow-hidden rounded-3xl border border-border bg-card text-left"
     >
       <div className="flex min-h-[420px]">
         <aside className="hidden w-52 shrink-0 flex-col border-r border-border bg-sidebar p-3 sm:flex">
@@ -120,7 +120,7 @@ export function ProductMockup() {
           <div className="mt-2 flex h-8 items-center gap-2 rounded-xl border border-border bg-background px-2 text-xs text-muted-foreground">
             <MagnifyingGlass className="size-3.5" />
             <span>Quick find</span>
-            <kbd className="ml-auto rounded-md border border-border px-1 text-[10px]">
+            <kbd className="ml-auto rounded-lg border border-border px-1 text-[10px]">
               ⌘K
             </kbd>
           </div>
@@ -131,7 +131,7 @@ export function ProductMockup() {
             ))}
           </ul>
 
-          <div className="flex h-8 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground">
+          <div className="flex h-8 items-center gap-2 rounded-xl px-2 text-xs text-muted-foreground">
             <Plus className="size-3.5" />
             <span>New page</span>
           </div>
@@ -193,7 +193,7 @@ export function ProductMockup() {
                     <li key={item.label} className="flex items-center gap-2.5">
                       <span
                         className={cn(
-                          "flex size-4 shrink-0 items-center justify-center rounded-md border",
+                          "flex size-4 shrink-0 items-center justify-center rounded-lg border",
                           item.done
                             ? "border-primary bg-primary text-primary-foreground"
                             : "border-border"
@@ -224,7 +224,7 @@ export function ProductMockup() {
                   <Cursor name={people[0].name} color={people[0].color} />
                 </p>
 
-                <div className="flex gap-2.5 rounded-lg border border-border bg-muted/50 p-3 text-xs text-muted-foreground">
+                <div className="flex gap-2.5 rounded-2xl border border-border bg-muted/50 p-3 text-xs text-muted-foreground">
                   <span>💡</span>
                   <span>
                     Comments and offline edits sync back automatically when you

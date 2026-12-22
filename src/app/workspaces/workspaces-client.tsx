@@ -106,7 +106,7 @@ export function WorkspacesClient({
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger
               render={
-                <Button className="h-9 rounded-lg">
+                <Button className="h-9 rounded-full">
                   <Plus className="size-4" />
                   Create workspace
                 </Button>
@@ -124,7 +124,7 @@ export function WorkspacesClient({
                   value={workspaceName}
                   onChange={(e) => setWorkspaceName(e.target.value)}
                   placeholder="Team notes"
-                  className="h-10 rounded-lg"
+                  className="h-10 rounded-xl"
                   aria-label="Workspace name"
                   maxLength={80}
                   autoFocus
@@ -135,7 +135,7 @@ export function WorkspacesClient({
                     disabled={
                       createWorkspace.isPending || !workspaceName.trim()
                     }
-                    className="h-9 rounded-lg"
+                    className="h-9 rounded-full"
                   >
                     {createWorkspace.isPending
                       ? "Creating"
@@ -154,7 +154,7 @@ export function WorkspacesClient({
             <Button
               variant="ghost"
               onClick={handleSignOut}
-              className="h-9 rounded-lg px-2.5 text-muted-foreground hover:text-foreground"
+              className="h-9 rounded-full px-2.5 text-muted-foreground hover:text-foreground"
             >
               <SignOut className="size-4" />
               <span className="hidden sm:inline">Sign out</span>
@@ -171,10 +171,10 @@ export function WorkspacesClient({
       ) : workspacesQuery.data && workspacesQuery.data.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2">
           {workspacesQuery.data.map((workspace) => (
-            <Card key={workspace.id} className="rounded-xl">
+            <Card key={workspace.id} className="rounded-2xl">
               <CardHeader className="flex flex-row items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-foreground text-sm font-medium text-background">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-foreground text-sm font-medium text-background">
                     {workspace.name.trim().charAt(0).toUpperCase() || "W"}
                   </span>
                   <div className="min-w-0 space-y-0.5">
@@ -196,14 +196,14 @@ export function WorkspacesClient({
                     </Link>
                   }
                   nativeButton={false}
-                  className="h-9 rounded-lg"
+                  className="h-9 rounded-full"
                 />
               </CardContent>
             </Card>
           ))}
         </div>
       ) : (
-        <Card className="rounded-xl">
+        <Card className="rounded-2xl">
           <CardHeader>
             <CardTitle className="text-base font-medium">
               Create your first workspace
@@ -215,7 +215,7 @@ export function WorkspacesClient({
           <CardContent>
             <Button
               onClick={() => setDialogOpen(true)}
-              className="h-9 rounded-lg"
+              className="h-9 rounded-full"
             >
               <Plus className="size-4" />
               Create workspace

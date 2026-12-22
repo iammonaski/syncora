@@ -43,7 +43,7 @@ export function HowItWorks() {
           {steps.map((step) => (
             <li
               key={step.number}
-              className="rounded-2xl border border-border bg-card p-6"
+              className="rounded-3xl border border-border bg-card p-6"
             >
               <span className="flex size-8 items-center justify-center rounded-full bg-primary/10 font-mono text-xs font-medium text-primary">
                 {step.number}

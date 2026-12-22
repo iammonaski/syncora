@@ -26,7 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 function EmptyComments({ canComment }: { canComment: boolean }) {
   return (
     <div className="flex flex-col items-center gap-2 px-6 py-10 text-center text-sm">
-      <span className="flex size-9 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+      <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
         <ChatCircle className="size-4" />
       </span>
       <p className="font-medium">No comments yet</p>
@@ -103,8 +103,8 @@ export function CommentsPanel({
   if (!editor || !contextValue) {
     return (
       <div className="space-y-2 p-4">
-        <Skeleton className="h-20 rounded-lg" />
-        <Skeleton className="h-20 rounded-lg" />
+        <Skeleton className="h-20 rounded-2xl" />
+        <Skeleton className="h-20 rounded-2xl" />
       </div>
     );
   }

@@ -45,18 +45,18 @@ function PageSkeleton() {
   return (
     <div className="flex h-svh w-full overflow-hidden bg-background">
       <div className="hidden w-[260px] shrink-0 flex-col gap-2 border-r border-sidebar-border bg-sidebar p-2 md:flex">
-        <Skeleton className="h-8 rounded-md" />
-        <Skeleton className="h-8 rounded-md" />
-        <Skeleton className="mt-2 h-8 rounded-md" />
+        <Skeleton className="h-8 rounded-lg" />
+        <Skeleton className="h-8 rounded-lg" />
+        <Skeleton className="mt-2 h-8 rounded-lg" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-12 shrink-0 items-center border-b border-border px-4">
-          <Skeleton className="h-4 w-40 rounded-md" />
+          <Skeleton className="h-4 w-40 rounded-lg" />
         </div>
         <div className="mx-auto w-full max-w-[760px] px-5 py-8 sm:px-10 sm:py-12 lg:px-14">
-          <Skeleton className="size-10 rounded-lg" />
-          <Skeleton className="mt-3 h-10 w-2/3 rounded-lg" />
-          <Skeleton className="mt-5 h-48 rounded-lg" />
+          <Skeleton className="size-10 rounded-xl" />
+          <Skeleton className="mt-3 h-10 w-2/3 rounded-xl" />
+          <Skeleton className="mt-5 h-48 rounded-2xl" />
         </div>
       </div>
     </div>

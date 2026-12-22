@@ -139,7 +139,7 @@ export function PageIconPicker({
           <button
             type="button"
             aria-label={icon ? "Change page icon" : "Add page icon"}
-            className="group flex size-10 shrink-0 items-center justify-center rounded-lg text-[34px] leading-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+            className="group flex size-10 shrink-0 items-center justify-center rounded-xl text-[34px] leading-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
             disabled={pending}
           />
         }
@@ -153,14 +153,14 @@ export function PageIconPicker({
           />
         )}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 rounded-xl p-2.5">
+      <PopoverContent align="start" className="w-72 rounded-2xl p-2.5">
         <Input
           autoFocus
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search icons"
           aria-label="Search icons"
-          className="h-9 rounded-lg"
+          className="h-9 rounded-xl"
         />
         <div
           role="group"
@@ -174,7 +174,7 @@ export function PageIconPicker({
               aria-label={option.label}
               title={option.label}
               onClick={() => select(option.emoji)}
-              className="flex size-9 items-center justify-center rounded-md text-lg transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="flex size-9 items-center justify-center rounded-xl text-lg transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <span aria-hidden="true">{option.emoji}</span>
             </button>
@@ -190,7 +190,7 @@ export function PageIconPicker({
           variant="ghost"
           onClick={() => select(null)}
           disabled={icon === null}
-          className="h-9 w-full justify-start rounded-lg text-muted-foreground"
+          className="h-9 w-full justify-start rounded-full text-muted-foreground"
         >
           <X className="size-4" />
           Remove icon

@@ -176,9 +176,9 @@ export function MembersDialog({
 
         {workspaceQuery.isLoading ? (
           <div className="space-y-3" aria-hidden="true">
-            <Skeleton className="h-10 rounded-lg" />
-            <Skeleton className="h-10 rounded-lg" />
-            <Skeleton className="h-10 rounded-lg" />
+            <Skeleton className="h-10 rounded-2xl" />
+            <Skeleton className="h-10 rounded-2xl" />
+            <Skeleton className="h-10 rounded-2xl" />
           </div>
         ) : !workspace ? (
           <p className="text-sm text-muted-foreground" role="alert">
@@ -240,7 +240,7 @@ export function MembersDialog({
                           <SelectTrigger
                             size="sm"
                             aria-label={`Role for ${member.name}`}
-                            className="w-[104px] rounded-lg"
+                            className="w-[104px] rounded-full"
                           >
                             <SelectValue />
                           </SelectTrigger>
@@ -270,7 +270,7 @@ export function MembersDialog({
                               ? "A workspace needs at least one owner"
                               : undefined
                           }
-                          className="size-8 rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          className="size-8 rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                         >
                           <UserMinus className="size-4" />
                         </Button>
@@ -286,9 +286,9 @@ export function MembersDialog({
             </div>
 
             {canShareInvite && (
-              <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-3">
+              <div className="space-y-3 rounded-2xl border border-border bg-muted/30 p-3">
                 <div className="flex items-start gap-2.5">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-muted-foreground">
                     <LinkSimple className="size-4" />
                   </span>
                   <div className="min-w-0">
@@ -310,11 +310,11 @@ export function MembersDialog({
                     readOnly
                     value={inviteUrl}
                     onFocus={(event) => event.currentTarget.select()}
-                    className="h-9 min-w-0 flex-1 rounded-lg bg-background font-mono text-xs"
+                    className="h-9 min-w-0 flex-1 rounded-xl bg-background font-mono text-xs"
                   />
                   <Button
                     onClick={handleCopyInvite}
-                    className="h-9 shrink-0 rounded-lg px-3"
+                    className="h-9 shrink-0 rounded-full px-3"
                   >
                     <Copy className="size-4" />
                     <span className="hidden sm:inline">Copy</span>
@@ -323,14 +323,14 @@ export function MembersDialog({
                 </div>
 
                 {confirmingRegenerate ? (
-                  <div className="space-y-2 rounded-lg border border-border bg-background p-3">
+                  <div className="space-y-2 rounded-xl border border-border bg-background p-3">
                     <p className="text-sm">Existing links will stop working</p>
                     <div className="flex flex-wrap gap-2">
                       <Button
                         size="sm"
                         onClick={() => regenerateInvite.mutate({ workspaceId })}
                         disabled={regenerateInvite.isPending}
-                        className="h-8 rounded-md"
+                        className="h-8 rounded-full"
                       >
                         {regenerateInvite.isPending
                           ? "Regenerating"
@@ -341,7 +341,7 @@ export function MembersDialog({
                         variant="outline"
                         onClick={() => setConfirmingRegenerate(false)}
                         disabled={regenerateInvite.isPending}
-                        className="h-8 rounded-md"
+                        className="h-8 rounded-full"
                       >
                         Cancel
                       </Button>
@@ -352,7 +352,7 @@ export function MembersDialog({
                     variant="ghost"
                     size="sm"
                     onClick={() => setConfirmingRegenerate(true)}
-                    className="h-8 rounded-md px-2 text-xs text-muted-foreground hover:text-foreground"
+                    className="h-8 rounded-full px-2 text-xs text-muted-foreground hover:text-foreground"
                   >
                     <ArrowsClockwise className="size-3.5" />
                     Regenerate link

@@ -36,14 +36,14 @@ All of these are registered as Tailwind colour utilities (`bg-primary`, `text-de
 
 ## Shape and spacing
 
-Compact and quiet. Set `--radius` to `0.75rem`.
+Really rounded and friendly. Set `--radius` to `1.25rem`.
 
 | Element | Radius |
 |---|---|
-| Cards, dialogs, popovers, menus | 12px (`rounded-xl` / `rounded-2xl` where the token maps to it) |
-| Inputs, selects, search, buttons | 8px (`rounded-lg`) |
-| Sidebar rows, menu items, compact icon buttons | 6px (`rounded-md`) |
-| Badges, avatars, presence dots, cursor labels | fully round (`rounded-full`) |
+| Cards, dialogs, popovers, menus | 20px (`rounded-2xl`) |
+| Inputs, selects, search | 15px (`rounded-xl`) |
+| Sidebar rows, menu items, compact icon buttons | 10px (`rounded-lg`) |
+| Buttons, badges, avatars, presence dots, cursor labels | fully round (`rounded-full`) |
 
 Nested rule: inner radius = outer radius minus the padding between them. Never fully round multi-line containers or the editor surface. Spacing is Tailwind's 4px scale. Prefer borders over shadows; use a light shadow only on menus, popovers and dialogs. Desktop controls are compact (32–36px); touch targets on mobile are at least 36–40px.
 

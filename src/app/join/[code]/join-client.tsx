@@ -52,7 +52,7 @@ export function JoinWorkspaceClient({ code }: { code: string }) {
 
   return (
     <main className="flex flex-1 items-center justify-center p-4">
-      <Card className="w-full max-w-sm rounded-2xl">
+      <Card className="w-full max-w-sm rounded-3xl">
         <CardHeader>
           <CardTitle className="text-xl font-medium">
             {!hasError

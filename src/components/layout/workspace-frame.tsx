@@ -86,7 +86,7 @@ export function WorkspaceSidebarTrigger({ className }: { className?: string }) {
       aria-label="Open sidebar"
       onClick={openSidebar}
       className={cn(
-        "size-8 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground",
+        "size-8 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground",
         !sidebarCollapsed && "md:hidden",
         className
       )}
@@ -172,7 +172,7 @@ export function WorkspaceFrame({
       <div className="flex h-svh w-full overflow-hidden bg-background">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           Skip to content
         </a>

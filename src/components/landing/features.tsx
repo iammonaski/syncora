@@ -80,9 +80,9 @@ export function Features() {
 
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {features.map((feature) => (
-            <Card key={feature.title} className="rounded-2xl">
+            <Card key={feature.title} className="rounded-3xl">
               <CardHeader className="gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <span className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
                   <feature.icon className="size-5" />
                 </span>
                 <CardTitle className="text-base font-medium">

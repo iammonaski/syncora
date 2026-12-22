@@ -113,7 +113,7 @@ export function PageTopBar({
               {isCurrent ? (
                 <span
                   aria-current="page"
-                  className="flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-foreground"
+                  className="flex min-w-0 items-center gap-1.5 rounded-full px-1.5 py-1 text-foreground"
                 >
                   {crumb.icon && (
                     <span
@@ -128,7 +128,7 @@ export function PageTopBar({
               ) : (
                 <Link
                   href={crumb.href}
-                  className="flex min-w-0 max-w-[180px] items-center gap-1.5 rounded-md px-1.5 py-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="flex min-w-0 max-w-[180px] items-center gap-1.5 rounded-full px-1.5 py-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                   {index > 0 && (
                     <span
@@ -198,7 +198,7 @@ export function PageTopBar({
             size="sm"
             aria-label="Share workspace"
             onClick={() => setMembersOpen(true)}
-            className="h-8 gap-1.5 rounded-md px-2 text-muted-foreground hover:text-foreground"
+            className="h-8 gap-1.5 rounded-full px-2 text-muted-foreground hover:text-foreground"
           >
             <ShareNetwork className="size-4" />
             <span className="hidden sm:inline">Share</span>
@@ -212,7 +212,7 @@ export function PageTopBar({
           aria-expanded={commentsOpen}
           onClick={onToggleComments}
           className={cn(
-            "size-8 rounded-md",
+            "size-8 rounded-full",
             commentsOpen
               ? "bg-muted text-foreground"
               : "text-muted-foreground hover:text-foreground"

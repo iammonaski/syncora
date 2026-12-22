@@ -30,16 +30,16 @@ function WorkspaceLoading() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-5 py-10 sm:px-10 sm:py-14">
       <div className="flex items-start gap-4">
-        <Skeleton className="size-12 rounded-xl" />
+        <Skeleton className="size-12 rounded-2xl" />
         <div className="flex-1 space-y-2 pt-1">
-          <Skeleton className="h-7 w-56 rounded-lg" />
-          <Skeleton className="h-4 w-32 rounded-md" />
+          <Skeleton className="h-7 w-56 rounded-xl" />
+          <Skeleton className="h-4 w-32 rounded-xl" />
         </div>
       </div>
       <div className="space-y-3 border-t border-border pt-6">
-        <Skeleton className="h-4 w-20 rounded-md" />
-        <Skeleton className="h-14 rounded-lg" />
-        <Skeleton className="h-14 rounded-lg" />
+        <Skeleton className="h-4 w-20 rounded-xl" />
+        <Skeleton className="h-14 rounded-2xl" />
+        <Skeleton className="h-14 rounded-2xl" />
       </div>
     </div>
   );
@@ -101,7 +101,7 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
             size="sm"
             aria-label={isOwner ? "Invite people" : "Members"}
             onClick={() => setMembersOpen(true)}
-            className="h-8 gap-1.5 rounded-md px-2 text-muted-foreground hover:text-foreground"
+            className="h-8 gap-1.5 rounded-full px-2 text-muted-foreground hover:text-foreground"
           >
             <UsersThree className="size-4" />
             <span className="hidden sm:inline">
@@ -117,7 +117,7 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
         ) : workspaceQuery.isError || !workspace ? (
           <div className="flex min-h-full items-center justify-center p-6">
             <div className="flex w-full max-w-sm flex-col items-center gap-3 text-center">
-              <span className="flex size-11 items-center justify-center rounded-xl border border-border bg-muted/50 text-muted-foreground">
+              <span className="flex size-11 items-center justify-center rounded-2xl border border-border bg-muted/50 text-muted-foreground">
                 <FileText className="size-5" />
               </span>
               <div className="space-y-1">
@@ -129,7 +129,7 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
               <Button
                 render={<Link href="/workspaces">View my workspaces</Link>}
                 nativeButton={false}
-                className="mt-1 h-9 rounded-lg"
+                className="mt-1 h-9 rounded-full"
               />
             </div>
           </div>
@@ -137,7 +137,7 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-5 py-10 sm:px-10 sm:py-14">
             <section className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex min-w-0 items-start gap-4">
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-foreground text-xl font-medium text-background">
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-foreground text-xl font-medium text-background">
                   {workspaceInitial}
                 </span>
                 <div className="min-w-0 pt-0.5">
@@ -156,7 +156,7 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
                 <Button
                   onClick={createRootPage}
                   disabled={createPage.isPending}
-                  className="h-9 shrink-0 rounded-lg"
+                  className="h-9 shrink-0 rounded-full"
                 >
                   <Plus className="size-4" />
                   New page
@@ -184,13 +184,13 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
 
               {pagesQuery.isLoading ? (
                 <div className="space-y-2" aria-hidden="true">
-                  <Skeleton className="h-14 rounded-lg" />
-                  <Skeleton className="h-14 rounded-lg" />
-                  <Skeleton className="h-14 rounded-lg" />
+                  <Skeleton className="h-14 rounded-2xl" />
+                  <Skeleton className="h-14 rounded-2xl" />
+                  <Skeleton className="h-14 rounded-2xl" />
                 </div>
               ) : pagesQuery.isError ? (
                 <div
-                  className="flex items-center justify-between gap-3 rounded-lg border border-border px-4 py-3"
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-border px-4 py-3"
                   role="alert"
                 >
                   <p className="text-sm text-muted-foreground">
@@ -199,15 +199,15 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-8 rounded-md"
+                    className="h-8 rounded-full"
                     onClick={() => void pagesQuery.refetch()}
                   >
                     Try again
                   </Button>
                 </div>
               ) : tree.length === 0 ? (
-                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border px-6 py-12 text-center">
-                  <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border px-6 py-12 text-center">
+                  <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                     <FileText className="size-5" />
                   </span>
                   <p className="mt-3 text-sm font-medium">No pages yet</p>
@@ -219,7 +219,7 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
                       variant="outline"
                       onClick={createRootPage}
                       disabled={createPage.isPending}
-                      className="mt-4 h-9 rounded-lg"
+                      className="mt-4 h-9 rounded-full"
                     >
                       <Plus className="size-4" />
                       Create a page
@@ -247,9 +247,9 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
                       <li key={node.id}>
                         <Link
                           href={`/w/${workspaceId}/p/${node.id}`}
-                          className="group flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                          className="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         >
-                          <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border/70 bg-background text-base">
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-background text-base">
                             {node.icon ?? (
                               <FileText className="size-4 text-muted-foreground" />
                             )}

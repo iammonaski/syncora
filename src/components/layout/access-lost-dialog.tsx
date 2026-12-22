@@ -47,7 +47,7 @@ export function AccessLostDialog({
         <DialogFooter>
           <Button
             onClick={() => router.push(actionHref)}
-            className="h-9 rounded-lg"
+            className="h-9 rounded-full"
           >
             {actionLabel}
           </Button>

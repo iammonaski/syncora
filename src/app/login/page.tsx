@@ -33,7 +33,7 @@ function LoginCard() {
   }
 
   return (
-    <Card className="w-full max-w-sm rounded-2xl">
+    <Card className="w-full max-w-sm rounded-3xl">
       <CardHeader className="space-y-1">
         <CardTitle className="text-xl font-medium">Syncora</CardTitle>
         <CardDescription className="text-sm">

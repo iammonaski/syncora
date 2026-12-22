@@ -28,7 +28,7 @@ const CollabEditor = dynamic(
     import("@/components/editor/collab-editor").then((mod) => mod.CollabEditor),
   {
     ssr: false,
-    loading: () => <Skeleton className="min-h-64 rounded-lg" />,
+    loading: () => <Skeleton className="min-h-64 rounded-2xl" />,
   }
 );
 
@@ -41,8 +41,8 @@ const CommentsPanel = dynamic(
     ssr: false,
     loading: () => (
       <div className="space-y-2 p-4">
-        <Skeleton className="h-20 rounded-lg" />
-        <Skeleton className="h-20 rounded-lg" />
+        <Skeleton className="h-20 rounded-2xl" />
+        <Skeleton className="h-20 rounded-2xl" />
       </div>
     ),
   }
@@ -179,7 +179,7 @@ function PageBody({
             {pill.kind === "offline" && (
               <p
                 role="status"
-                className="flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
+                className="flex items-center gap-2 rounded-2xl border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
               >
                 <WifiSlash className="size-4 shrink-0" />
                 You&apos;re offline. Changes will sync when you&apos;re back.
@@ -189,7 +189,7 @@ function PageBody({
             {!canEdit && (
               <p
                 role="status"
-                className="flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
+                className="flex items-center gap-2 rounded-2xl border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
               >
                 <Eye className="size-4 shrink-0" />
                 You have view-only access
@@ -212,7 +212,7 @@ function PageBody({
                 placeholder="Untitled"
                 readOnly={!canEdit}
                 maxLength={200}
-                className="w-full resize-none overflow-hidden rounded-lg bg-transparent p-0 text-[32px] font-medium leading-[1.15] tracking-[-0.02em] outline-none placeholder:text-muted-foreground/50 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:text-[40px]"
+                className="w-full resize-none overflow-hidden rounded-xl bg-transparent p-0 text-[32px] font-medium leading-[1.15] tracking-[-0.02em] outline-none placeholder:text-muted-foreground/50 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:text-[40px]"
                 value={title}
                 onChange={(event) =>
                   setTitle(event.target.value.replace(/\n/g, " "))
@@ -244,7 +244,7 @@ function PageBody({
                 onEditorReady={handleEditorReady}
               />
             ) : (
-              <Skeleton className="min-h-64 rounded-lg" />
+              <Skeleton className="min-h-64 rounded-2xl" />
             )}
           </article>
         </div>
@@ -261,7 +261,7 @@ function PageBody({
                 size="icon"
                 aria-label="Close comments"
                 onClick={() => setCommentsOpen(false)}
-                className="size-8 rounded-md text-muted-foreground hover:text-foreground"
+                className="size-8 rounded-full text-muted-foreground hover:text-foreground"
               >
                 <X className="size-4" />
               </Button>
@@ -309,12 +309,12 @@ function PageLoadingSkeleton() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-12 shrink-0 items-center border-b border-border px-4">
-        <Skeleton className="h-4 w-40 rounded-md" />
+        <Skeleton className="h-4 w-40 rounded-lg" />
       </div>
       <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col gap-5 px-5 py-8 sm:px-10 sm:py-12 lg:px-14">
-        <Skeleton className="size-10 rounded-lg" />
-        <Skeleton className="h-10 w-2/3 rounded-lg" />
-        <Skeleton className="h-48 rounded-lg" />
+        <Skeleton className="size-10 rounded-xl" />
+        <Skeleton className="h-10 w-2/3 rounded-xl" />
+        <Skeleton className="h-48 rounded-2xl" />
       </div>
     </div>
   );
@@ -342,7 +342,7 @@ export function PageClient({
     return (
       <div className="flex flex-1 items-center justify-center p-6">
         <div className="flex w-full max-w-sm flex-col items-center gap-3 text-center">
-          <span className="flex size-11 items-center justify-center rounded-xl border border-border bg-muted/50 text-muted-foreground">
+          <span className="flex size-11 items-center justify-center rounded-2xl border border-border bg-muted/50 text-muted-foreground">
             <FileX className="size-5" />
           </span>
           <div className="space-y-1">
@@ -356,7 +356,7 @@ export function PageClient({
               <Link href={`/w/${workspaceId}`}>Go to workspace home</Link>
             }
             nativeButton={false}
-            className="mt-1 h-9 rounded-lg"
+            className="mt-1 h-9 rounded-full"
           />
         </div>
       </div>

@@ -25,7 +25,7 @@ async function JoinWorkspaceGate({
 function JoinSkeleton() {
   return (
     <div className="flex flex-1 items-center justify-center p-4">
-      <div className="w-full max-w-sm space-y-3 rounded-2xl border border-border p-4">
+      <div className="w-full max-w-sm space-y-3 rounded-3xl border border-border p-4">
         <Skeleton className="h-6 w-1/2 rounded-xl" />
         <Skeleton className="h-4 w-3/4 rounded-xl" />
       </div>

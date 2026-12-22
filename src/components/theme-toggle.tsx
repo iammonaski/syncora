@@ -15,7 +15,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       aria-label="Toggle theme"
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
       className={cn(
-        "size-8 rounded-md text-muted-foreground hover:text-foreground",
+        "size-8 rounded-full text-muted-foreground hover:text-foreground",
         className
       )}
     >
