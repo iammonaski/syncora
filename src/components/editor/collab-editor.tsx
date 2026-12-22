@@ -2,11 +2,16 @@
 
 import { useEffect, useMemo } from "react";
 import type { BlockNoteEditor } from "@blocknote/core";
+import { filterSuggestionItems } from "@blocknote/core";
 import type { HocuspocusProvider } from "@hocuspocus/provider";
 import { useTheme } from "next-themes";
 import { withCollaboration } from "@blocknote/core/yjs";
 import { CommentsExtension } from "@blocknote/core/comments";
-import { useCreateBlockNote } from "@blocknote/react";
+import {
+  getDefaultReactSlashMenuItems,
+  SuggestionMenuController,
+  useCreateBlockNote,
+} from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/shadcn";
 import "@blocknote/shadcn/style.css";
 import type * as Y from "yjs";
@@ -18,6 +23,10 @@ import {
 import { useTRPCClient } from "@/client/trpc";
 import { pickUserColor } from "@/domain/colors";
 import type { WorkspaceRoleValue } from "@/shared/schemas";
+import {
+  EditorSlashMenu,
+  prepareSlashMenuItems,
+} from "@/components/editor/slash-menu";
 
 interface CollabEditorProps {
   doc: Y.Doc;
@@ -107,9 +116,24 @@ function EditorContent({
       editable={editable}
       comments={canComment}
       formattingToolbar={canComment}
+      slashMenu={false}
       className="syncora-editor min-h-64"
       theme={theme}
-    />
+    >
+      <SuggestionMenuController
+        triggerCharacter="/"
+        shouldOpen={(tr) =>
+          !tr.selection.$from.parent.type.isInGroup("tableContent")
+        }
+        suggestionMenuComponent={EditorSlashMenu}
+        getItems={async (query) =>
+          filterSuggestionItems(
+            prepareSlashMenuItems(getDefaultReactSlashMenuItems(editor)),
+            query
+          )
+        }
+      />
+    </BlockNoteView>
   );
 }
 
