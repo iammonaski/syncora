@@ -88,38 +88,38 @@
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
+  --background: oklch(0.213 0 0);
+  --foreground: oklch(0.955 0.002 90);
+  --card: oklch(0.256 0 0);
+  --card-foreground: oklch(0.955 0.002 90);
+  --popover: oklch(0.256 0 0);
+  --popover-foreground: oklch(0.955 0.002 90);
   --primary: #6366f1;
   --primary-foreground: #ffffff;
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.293 0 0);
+  --secondary-foreground: oklch(0.955 0.002 90);
+  --muted: oklch(0.293 0 0);
+  --muted-foreground: oklch(0.65 0 0);
+  --accent: oklch(0.293 0 0);
+  --accent-foreground: oklch(0.955 0.002 90);
   --destructive: #ef4444;
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 14%);
   --ring: #6366f1;
   --success: #22c55e;
   --warning: #f59e0b;
   --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
+  --chart-2: oklch(0.65 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.19 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
+  --chart-5: oklch(0.293 0 0);
+  --sidebar: oklch(0.244 0 0);
+  --sidebar-foreground: oklch(0.955 0.002 90);
   --sidebar-primary: oklch(0.488 0.243 264.376);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-accent: oklch(0.293 0 0);
+  --sidebar-accent-foreground: oklch(0.955 0.002 90);
+  --sidebar-border: oklch(1 0 0 / 8%);
   --sidebar-ring: oklch(0.556 0 0);
 }
 
@@ -168,4 +168,18 @@
   padding-inline: 0;
   border-radius: 0;
   background-color: transparent;
+}
+
+/* Match BlockNote's dark palette to the warmer, lighter workspace surfaces. */
+.bn-root[data-color-scheme="dark"] {
+  --bn-text-color-primary: oklch(0.955 0.002 90);
+  --bn-text-color-menu: oklch(0.955 0.002 90);
+  --bn-text-color-secondary: oklch(0.72 0 0);
+  --bn-text-color-muted: oklch(0.65 0 0);
+  --bn-background-color-editor: transparent;
+  --bn-background-color-menu: oklch(0.256 0 0);
+  --bn-background-color-tooltip: oklch(0.293 0 0);
+  --bn-background-color-hovered: oklch(0.293 0 0);
+  --bn-border-color: oklch(1 0 0 / 10%);
+  --bn-border-color-strong: oklch(0.65 0 0);
 }

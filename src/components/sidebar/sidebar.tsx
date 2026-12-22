@@ -603,7 +603,10 @@ export function Sidebar({
         </div>
 
         {hasChildren && isExpanded && (
-          <ul role="group" className="space-y-0.5">
+          <ul
+            role="group"
+            className="space-y-0.5 animate-in fade-in-0 slide-in-from-top-1 duration-150 ease-out"
+          >
             {node.children.map((child) => renderNode(child, depth + 1))}
           </ul>
         )}

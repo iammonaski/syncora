@@ -177,12 +177,19 @@ export function WorkspaceFrame({
           Skip to content
         </a>
 
-        <div className={cn("hidden", !sidebarCollapsed && "md:flex")}>
-          <Sidebar
-            workspaceId={workspaceId}
-            className="w-[260px] border-r border-sidebar-border"
-            onCollapse={collapseSidebar}
-          />
+        <div
+          className={cn(
+            "hidden shrink-0 overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] md:block",
+            sidebarCollapsed ? "md:w-0" : "md:w-[260px]"
+          )}
+        >
+          <div className="h-full w-[260px]" inert={sidebarCollapsed}>
+            <Sidebar
+              workspaceId={workspaceId}
+              className="w-[260px] max-w-none border-r border-sidebar-border"
+              onCollapse={collapseSidebar}
+            />
+          </div>
         </div>
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">

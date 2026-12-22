@@ -252,7 +252,7 @@ function PageBody({
         {commentsOpen && isDesktop && (
           <aside
             aria-label="Comments"
-            className="hidden w-[320px] shrink-0 flex-col border-l border-border bg-background md:flex"
+            className="hidden w-[320px] shrink-0 animate-in flex-col border-l border-border bg-background duration-200 ease-out fade-in-0 slide-in-from-right-2 md:flex"
           >
             <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
               <h2 className="text-sm font-medium">Comments</h2>
