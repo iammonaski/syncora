@@ -13,6 +13,7 @@ import {
   FilePlus,
   FileText,
   House,
+  LinkSimple,
   MagnifyingGlass,
   PencilSimple,
   Plus,
@@ -21,6 +22,7 @@ import {
   Trash,
   UsersThree,
 } from "@phosphor-icons/react/dist/ssr";
+import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import { useTRPC } from "@/client/trpc";
 import { getPageIdFromPathname } from "@/client/paths";
@@ -48,8 +50,13 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -289,6 +296,10 @@ export function Sidebar({
 
   const pages = useMemo(() => pagesQuery.data ?? [], [pagesQuery.data]);
   const tree = useMemo(() => buildTree(pages), [pages]);
+  const pageById = useMemo(
+    () => new Map(pages.map((page) => [page.id, page])),
+    [pages]
+  );
   const pagePresence = useMemo(
     () => groupPresenceByPage(users, { excludeUserId: currentUserId }),
     [users, currentUserId]
@@ -334,6 +345,14 @@ export function Sidebar({
     setRenamingId(null);
     if (!canWrite || !title) return;
     renamePage.mutate({ pageId, title });
+  }
+
+  function movePageTo(node: TreePageNode, parentId: string | null) {
+    const siblings = sortByPosition(
+      pages.filter((page) => page.parentId === parentId && page.id !== node.id)
+    );
+    const afterId = siblings[siblings.length - 1]?.id ?? null;
+    movePage.mutate({ pageId: node.id, parentId, afterId });
   }
 
   function openMoveDialog(node: TreePageNode) {
@@ -447,10 +466,10 @@ export function Sidebar({
           className={cn(
             "group flex h-9 items-center gap-0.5 rounded-xl pr-1 transition-colors md:h-8",
             isCurrent
-              ? "bg-sidebar-accent text-sidebar-accent-foreground"
-              : "hover:bg-sidebar-accent/70"
+              ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+              : "text-sidebar-foreground/85 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
           )}
-          style={{ paddingLeft: `${depth * 12 + 2}px` }}
+          style={{ paddingLeft: `${depth * 14 + 4}px` }}
         >
           {hasChildren ? (
             <button
@@ -494,7 +513,7 @@ export function Sidebar({
               type="button"
               data-tree-label="true"
               aria-current={isCurrent ? "page" : undefined}
-              className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1 text-left text-sm focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+              className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg px-1 text-left text-[13px] focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
               onClick={() => {
                 onNavigate?.();
                 router.push(`/w/${workspaceId}/p/${node.id}`);
@@ -508,12 +527,10 @@ export function Sidebar({
                 className="flex size-4 shrink-0 items-center justify-center text-[15px] leading-none"
               >
                 {node.icon ?? (
-                  <FileText className="size-4 text-muted-foreground" />
+                  <FileText className="size-4 text-muted-foreground/80" />
                 )}
               </span>
-              <span className={cn("truncate", isCurrent && "font-medium")}>
-                {node.title}
-              </span>
+              <span className="truncate">{node.title}</span>
             </button>
           )}
 
@@ -565,7 +582,12 @@ export function Sidebar({
                 >
                   <DotsThree className="size-4" weight="bold" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuContent align="end" className="w-60">
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel className="truncate">
+                      {node.title}
+                    </DropdownMenuLabel>
+                  </DropdownMenuGroup>
                   <DropdownMenuItem
                     onClick={() => startRename(node.id, node.title)}
                   >
@@ -584,10 +606,46 @@ export function Sidebar({
                     <FilePlus className="size-4" />
                     New subpage
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => openMoveDialog(node)}>
-                    <ArrowsOutCardinal className="size-4" />
-                    Move
+                  <DropdownMenuItem
+                    onClick={() => {
+                      const url = `${window.location.origin}/w/${workspaceId}/p/${node.id}`;
+                      void navigator.clipboard
+                        .writeText(url)
+                        .then(() => toast.success("Link copied"))
+                        .catch(() =>
+                          toast.error("Couldn't copy the link. Try again")
+                        );
+                    }}
+                  >
+                    <LinkSimple className="size-4" />
+                    Copy link
                   </DropdownMenuItem>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      <ArrowsOutCardinal className="size-4" />
+                      Move to
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className="w-52">
+                      <DropdownMenuItem onClick={() => movePageTo(node, null)}>
+                        Top level
+                      </DropdownMenuItem>
+                      {flattenDestinations(
+                        tree,
+                        new Set([node.id, ...getDescendantIds(pages, node.id)])
+                      ).map((destination) => (
+                        <DropdownMenuItem
+                          key={destination.value}
+                          onClick={() => movePageTo(node, destination.value)}
+                        >
+                          <span className="truncate">{destination.label}</span>
+                        </DropdownMenuItem>
+                      ))}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => openMoveDialog(node)}>
+                        More options…
+                      </DropdownMenuItem>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     variant="destructive"
@@ -596,6 +654,18 @@ export function Sidebar({
                     <Trash className="size-4" />
                     Delete
                   </DropdownMenuItem>
+                  {pageById.get(node.id)?.updatedAt && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <div className="px-2.5 py-1 text-[11px] leading-relaxed text-muted-foreground">
+                        Last edited{" "}
+                        {formatDistanceToNow(
+                          new Date(pageById.get(node.id)!.updatedAt),
+                          { addSuffix: true }
+                        )}
+                      </div>
+                    </>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             </>
@@ -622,13 +692,13 @@ export function Sidebar({
         className
       )}
     >
-      <div className="flex h-11 shrink-0 items-center gap-0.5 px-2">
+      <div className="flex h-12 shrink-0 items-center gap-0.5 px-2.5">
         <Link
           href={`/w/${workspaceId}`}
           onClick={onNavigate}
-          className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-xl px-1.5 text-sm font-medium transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+          className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-xl px-1.5 text-[13px] font-medium transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
         >
-          <span className="flex size-5 shrink-0 items-center justify-center rounded-lg bg-foreground text-[10px] font-medium text-background">
+          <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-foreground text-[10px] font-medium text-background">
             {workspaceInitial}
           </span>
           <span className="truncate">{workspaceName}</span>
@@ -687,40 +757,57 @@ export function Sidebar({
         )}
       </div>
 
-      <div className="px-2 pb-2">
+      <div className="px-2.5 pb-2">
         <button
           type="button"
           onClick={() => setFindOpen(true)}
-          className="flex h-9 w-full items-center gap-2 rounded-xl px-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none md:h-8"
+          className="flex h-8 w-full items-center gap-2 rounded-xl border border-sidebar-border/80 bg-background/40 px-2 text-[13px] text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
         >
           <MagnifyingGlass className="size-4 shrink-0" />
           <span className="flex-1 truncate text-left">Search</span>
-          <kbd className="rounded border border-sidebar-border bg-background/60 px-1.5 py-0.5 font-sans text-[10px] leading-none text-muted-foreground">
+          <kbd className="rounded-md border border-sidebar-border bg-background/60 px-1.5 py-0.5 font-sans text-[10px] leading-none text-muted-foreground">
             ⌘K
           </kbd>
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-        <nav aria-label="Workspace">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2">
+        <nav aria-label="Workspace" className="space-y-0.5">
           <Link
             href={`/w/${workspaceId}`}
             onClick={onNavigate}
             aria-current={isHome ? "page" : undefined}
             className={cn(
-              "flex h-9 items-center gap-2 rounded-xl px-2 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none md:h-8",
+              "flex h-9 items-center gap-2.5 rounded-xl px-2 text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none md:h-8",
               isHome
                 ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                : "text-sidebar-foreground/80 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
+                : "text-sidebar-foreground/85 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
             )}
           >
             <House className="size-4 shrink-0 text-muted-foreground" />
             <span className="truncate">Home</span>
           </Link>
+          {canWrite && (
+            <button
+              type="button"
+              onClick={() =>
+                createPage.mutate({
+                  workspaceId,
+                  parentId: null,
+                  title: "Untitled",
+                })
+              }
+              disabled={createPage.isPending}
+              className="flex h-9 w-full items-center gap-2.5 rounded-xl px-2 text-[13px] text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent/70 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none disabled:opacity-50 md:h-8"
+            >
+              <Plus className="size-4 shrink-0 text-muted-foreground" />
+              <span className="truncate">New page</span>
+            </button>
+          )}
         </nav>
 
-        <div className="mt-4 flex h-7 items-center justify-between px-2">
-          <span className="text-xs font-medium text-muted-foreground">
+        <div className="mt-5 flex h-6 items-center justify-between px-2">
+          <span className="text-[11px] font-medium text-muted-foreground">
             Pages
           </span>
           {canWrite && (
@@ -736,7 +823,7 @@ export function Sidebar({
                 })
               }
               disabled={createPage.isPending}
-              className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none disabled:opacity-50"
+              className="flex size-5 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none disabled:opacity-50"
             >
               <Plus className="size-3.5" />
             </button>
@@ -764,7 +851,7 @@ export function Sidebar({
             </Button>
           </div>
         ) : tree.length === 0 ? (
-          <div className="mx-1 mt-1 rounded-2xl border border-dashed border-sidebar-border px-3 py-4">
+          <div className="mx-0.5 mt-1 rounded-2xl border border-dashed border-sidebar-border px-3 py-4">
             <p className="text-xs font-medium">
               {canWrite ? "No pages yet" : "No pages"}
             </p>
@@ -786,28 +873,13 @@ export function Sidebar({
         )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-1 border-t border-sidebar-border p-2">
-        {canWrite ? (
-          <button
-            type="button"
-            onClick={() =>
-              createPage.mutate({
-                workspaceId,
-                parentId: null,
-                title: "Untitled",
-              })
-            }
-            disabled={createPage.isPending}
-            className="flex h-9 flex-1 items-center gap-2 rounded-xl px-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none disabled:opacity-50 md:h-8"
-          >
-            <Plus className="size-4" />
-            New page
-          </button>
-        ) : (
-          <span className="flex-1 px-2 text-xs text-muted-foreground">
+      <div className="flex shrink-0 items-center gap-1 border-t border-sidebar-border p-2.5">
+        {!canWrite && (
+          <span className="flex-1 px-2 text-[11px] text-muted-foreground">
             View only
           </span>
         )}
+        {canWrite && <span className="flex-1" />}
         <ThemeToggle />
       </div>
 
