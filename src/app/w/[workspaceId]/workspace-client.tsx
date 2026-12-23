@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,6 +8,7 @@ import {
   CaretRight,
   FileText,
   Plus,
+  ShareNetwork,
   UsersThree,
 } from "@phosphor-icons/react/dist/ssr";
 import { formatDistanceToNow } from "date-fns";
@@ -15,10 +16,14 @@ import { toast } from "sonner";
 import { useTRPC } from "@/client/trpc";
 import { WorkspaceSidebarTrigger } from "@/components/layout/workspace-frame";
 import { MembersDialog } from "@/components/members/members-dialog";
+import { useWorkspacePresence } from "@/components/presence/workspace-presence";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { groupPresenceByPage, type PresenceUser } from "@/domain/presence";
 import { buildTree } from "@/domain/tree";
 import type { WorkspaceRoleValue } from "@/shared/schemas";
+
+const RECENT_LIMIT = 5;
 
 const roleLabels: Record<WorkspaceRoleValue, string> = {
   owner: "Owner",
@@ -26,25 +31,25 @@ const roleLabels: Record<WorkspaceRoleValue, string> = {
   viewer: "Viewer",
 };
 
-function EmptyPageProperty({
-  icon,
-  label,
-  value,
-}: {
-  icon: ReactNode;
-  label: string;
-  value: string;
-}) {
+function PresenceDots({ viewers }: { viewers: PresenceUser[] }) {
+  if (viewers.length === 0) return null;
+  const names = viewers.map((viewer) => viewer.name).join(", ");
   return (
-    <div className="-mx-2 flex items-center gap-3 px-2 py-1.5 text-sm">
-      <span className="shrink-0 text-muted-foreground [&>svg]:size-4">
-        {icon}
-      </span>
-      <span className="w-28 shrink-0 truncate text-muted-foreground sm:w-36">
-        {label}
-      </span>
-      <span className="min-w-0 truncate text-muted-foreground/70">{value}</span>
-    </div>
+    <span
+      role="img"
+      aria-label={`Viewing: ${names}`}
+      title={`Viewing: ${names}`}
+      className="flex shrink-0 items-center gap-1"
+    >
+      {viewers.slice(0, 3).map((viewer) => (
+        <span
+          key={viewer.userId}
+          aria-hidden="true"
+          className="size-1.5 rounded-full"
+          style={{ backgroundColor: viewer.color }}
+        />
+      ))}
+    </span>
   );
 }
 
@@ -77,6 +82,7 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
     trpc.workspaces.get.queryOptions({ workspaceId })
   );
   const pagesQuery = useQuery(trpc.pages.list.queryOptions({ workspaceId }));
+  const { users, currentUserId } = useWorkspacePresence();
 
   const createPage = useMutation(
     trpc.pages.create.mutationOptions({
@@ -96,6 +102,23 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
     () => new Map(pages.map((page) => [page.id, page])),
     [pages]
   );
+  const pagePresence = useMemo(
+    () => groupPresenceByPage(users, { excludeUserId: currentUserId }),
+    [users, currentUserId]
+  );
+  const showRecentlyEdited = useMemo(
+    () => pages.length > 3 || pages.some((page) => page.parentId !== null),
+    [pages]
+  );
+  const recentPages = useMemo(() => {
+    if (!showRecentlyEdited) return [];
+    return [...pages]
+      .sort(
+        (a, b) =>
+          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+      )
+      .slice(0, RECENT_LIMIT);
+  }, [pages, showRecentlyEdited]);
   const lastEditedAt = useMemo(() => {
     let latest: number | null = null;
     for (const page of pages) {
@@ -124,28 +147,34 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-1.5 border-b border-border bg-background/90 px-2.5 backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:px-4">
-        <div className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-          <WorkspaceSidebarTrigger className="shrink-0" />
-          <span className="truncate">Home</span>
-        </div>
-        {lastEditedAt && (
-          <span className="hidden min-w-0 max-w-[40vw] truncate px-2 text-xs text-muted-foreground sm:block">
-            Last edited {formatDistanceToNow(lastEditedAt, { addSuffix: true })}
+      <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-border bg-background/90 px-2.5 backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:px-4">
+        <WorkspaceSidebarTrigger className="shrink-0" />
+        <div className="flex min-w-0 flex-1 items-center gap-2 text-sm">
+          <span className="truncate px-1.5 font-medium text-foreground">
+            Home
           </span>
-        )}
-        <div className="flex justify-end">
+        </div>
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          {lastEditedAt && (
+            <span className="hidden truncate text-xs text-muted-foreground sm:inline">
+              Updated {formatDistanceToNow(lastEditedAt, { addSuffix: true })}
+            </span>
+          )}
           {workspace && (
             <Button
               variant="ghost"
               size="sm"
-              aria-label={isOwner ? "Invite people" : "Members"}
+              aria-label={isOwner ? "Share workspace" : "Members"}
               onClick={() => setMembersOpen(true)}
               className="h-8 gap-1.5 rounded-full px-2 text-muted-foreground hover:text-foreground"
             >
-              <UsersThree className="size-4" />
+              {isOwner ? (
+                <ShareNetwork className="size-4" />
+              ) : (
+                <UsersThree className="size-4" />
+              )}
               <span className="hidden sm:inline">
-                {isOwner ? "Invite people" : "Members"}
+                {isOwner ? "Share" : "Members"}
               </span>
             </Button>
           )}
@@ -204,6 +233,57 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
                 </Button>
               )}
             </section>
+
+            {recentPages.length > 0 && (
+              <section
+                aria-labelledby="workspace-recent-heading"
+                className="border-t border-border pt-6"
+              >
+                <h2
+                  id="workspace-recent-heading"
+                  className="mb-3 text-sm font-medium"
+                >
+                  Recently edited
+                </h2>
+                <ul className="-mx-3 divide-y divide-border/60">
+                  {recentPages.map((page) => {
+                    const parent = page.parentId
+                      ? pageById.get(page.parentId)
+                      : null;
+                    const updatedLabel = `Updated ${formatDistanceToNow(new Date(page.updatedAt), { addSuffix: true })}`;
+                    const detail = [parent?.title, updatedLabel]
+                      .filter(Boolean)
+                      .join(" · ");
+                    const viewers = pagePresence.get(page.id) ?? [];
+
+                    return (
+                      <li key={page.id}>
+                        <Link
+                          href={`/w/${workspaceId}/p/${page.id}`}
+                          className="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        >
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-background text-base">
+                            {page.icon ?? (
+                              <FileText className="size-4 text-muted-foreground" />
+                            )}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium">
+                              {page.title}
+                            </span>
+                            <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                              {detail}
+                            </span>
+                          </span>
+                          <PresenceDots viewers={viewers} />
+                          <CaretRight className="size-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
 
             <section
               aria-labelledby="workspace-pages-heading"
@@ -264,22 +344,10 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
                         }
                         maxLength={200}
                         disabled={createPage.isPending}
-                        className="w-full rounded-lg bg-transparent p-0 text-[32px] font-semibold leading-[1.15] tracking-[-0.02em] outline-none placeholder:text-muted-foreground/40 focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60 sm:text-[40px]"
+                        className="w-full rounded-lg bg-transparent p-0 text-[32px] font-medium leading-[1.15] tracking-[-0.02em] outline-none placeholder:text-muted-foreground/40 focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60 sm:text-[40px]"
                       />
-                      <div className="mt-7 space-y-0.5">
-                        <EmptyPageProperty
-                          icon={<FileText />}
-                          label="Pages"
-                          value="Empty"
-                        />
-                        <EmptyPageProperty
-                          icon={<UsersThree />}
-                          label="Members"
-                          value={String(workspace.members.length)}
-                        />
-                      </div>
-                      <p className="mt-8 border-t border-border pt-6 text-sm text-muted-foreground">
-                        Press Enter to create an empty page, or{" "}
+                      <p className="mt-4 text-sm text-muted-foreground">
+                        Press Enter to create your first page, or{" "}
                         <button
                           type="submit"
                           disabled={createPage.isPending}
@@ -290,26 +358,9 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
                       </p>
                     </form>
                   ) : (
-                    <div>
-                      <p className="text-[32px] font-semibold leading-[1.15] tracking-[-0.02em] text-muted-foreground/40 sm:text-[40px]">
-                        New page
-                      </p>
-                      <div className="mt-7 space-y-0.5">
-                        <EmptyPageProperty
-                          icon={<FileText />}
-                          label="Pages"
-                          value="Empty"
-                        />
-                        <EmptyPageProperty
-                          icon={<UsersThree />}
-                          label="Members"
-                          value={String(workspace.members.length)}
-                        />
-                      </div>
-                      <p className="mt-8 border-t border-border pt-6 text-sm text-muted-foreground">
-                        Pages shared in this workspace will appear here.
-                      </p>
-                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      Pages shared in this workspace will appear here.
+                    </p>
                   )}
                 </div>
               ) : (
@@ -328,6 +379,7 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
                     ]
                       .filter(Boolean)
                       .join(" · ");
+                    const viewers = pagePresence.get(node.id) ?? [];
 
                     return (
                       <li key={node.id}>
@@ -350,6 +402,7 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
                               </span>
                             )}
                           </span>
+                          <PresenceDots viewers={viewers} />
                           <CaretRight className="size-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
                         </Link>
                       </li>
