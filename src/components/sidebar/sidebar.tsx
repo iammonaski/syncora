@@ -470,14 +470,14 @@ export function Sidebar({
       >
         <div
           className={cn(
-            "group flex h-9 items-center gap-0.5 rounded-xl pr-1 transition-colors md:h-8",
+            "group relative flex h-9 items-center rounded-xl pr-1 transition-colors md:h-8",
             isCurrent
               ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
               : "text-sidebar-foreground/85 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
           )}
           style={{ paddingLeft: `${depth * 14 + 4}px` }}
         >
-          {hasChildren ? (
+          {hasChildren && (
             <button
               type="button"
               data-tree-toggle="true"
@@ -485,7 +485,8 @@ export function Sidebar({
                 isExpanded ? `Collapse ${node.title}` : `Expand ${node.title}`
               }
               aria-expanded={isExpanded}
-              className="flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none md:size-6"
+              className="absolute top-1/2 flex h-7 w-4 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none md:h-6"
+              style={{ left: `${depth * 14 - 10}px` }}
               onClick={() => toggleExpanded(node.id)}
             >
               {isExpanded ? (
@@ -494,8 +495,6 @@ export function Sidebar({
                 <CaretRight className="size-3.5" />
               )}
             </button>
-          ) : (
-            <span className="size-7 shrink-0 md:size-6" aria-hidden="true" />
           )}
 
           {isRenaming ? (
@@ -519,7 +518,7 @@ export function Sidebar({
               type="button"
               data-tree-label="true"
               aria-current={isCurrent ? "page" : undefined}
-              className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg px-1 text-left text-[13px] focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+              className="flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 text-left text-[13px] focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
               onClick={() => {
                 onNavigate?.();
                 router.push(`/w/${workspaceId}/p/${node.id}`);
@@ -698,7 +697,7 @@ export function Sidebar({
         className
       )}
     >
-      <div className="flex h-12 shrink-0 items-center gap-0.5 px-2.5">
+      <div className="flex h-12 shrink-0 items-center gap-0.5 px-3">
         <Link
           href={`/w/${workspaceId}`}
           onClick={onNavigate}
@@ -763,7 +762,7 @@ export function Sidebar({
         )}
       </div>
 
-      <div className="px-2.5 pb-2">
+      <div className="px-3 pb-2">
         <button
           type="button"
           onClick={() => setFindOpen(true)}
@@ -777,7 +776,7 @@ export function Sidebar({
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2">
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-2">
         <nav aria-label="Workspace" className="space-y-0.5">
           <Link
             href={`/w/${workspaceId}`}
