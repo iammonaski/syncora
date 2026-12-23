@@ -122,7 +122,7 @@ function SlashMenuItem({
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => onSelect(item)}
       className={cn(
-        "flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 text-left text-[13px] transition-colors select-none",
+        "flex h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-left text-[13px] transition-colors select-none",
         selected
           ? "bg-accent text-accent-foreground"
           : "text-popover-foreground hover:bg-accent/70"
@@ -153,7 +153,7 @@ interface SlashMenuEntry {
 }
 
 const POPOVER_CLASS =
-  "w-[340px] max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border border-border/70 bg-popover p-1.5 text-popover-foreground shadow-xl ring-1 ring-foreground/5";
+  "w-[340px] max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border border-border/70 bg-popover p-2 text-popover-foreground shadow-xl ring-1 ring-foreground/5";
 
 export function EditorSlashMenu({
   items,
@@ -206,7 +206,7 @@ export function EditorSlashMenu({
               {group.group && (
                 <div
                   className={cn(
-                    "px-2.5 pb-1 text-[11px] font-medium text-muted-foreground",
+                    "px-3 pb-1 text-[11px] font-medium text-muted-foreground",
                     groupIndex === 0 ? "pt-1" : "pt-2"
                   )}
                 >
@@ -223,10 +223,7 @@ export function EditorSlashMenu({
                 />
               ))}
               {groupIndex < groups.length - 1 && (
-                <div
-                  role="separator"
-                  className="mx-1.5 my-1.5 h-px bg-border/60"
-                />
+                <div role="separator" className="mx-1 my-2 h-px bg-border/60" />
               )}
             </div>
           ))
@@ -237,7 +234,7 @@ export function EditorSlashMenu({
           type="button"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => suggestionMenu?.closeMenu()}
-          className="flex h-8 w-full items-center justify-between rounded-xl px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+          className="flex h-9 w-full items-center justify-between rounded-xl px-3 text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
         >
           <span>Close menu</span>
           <span className="text-[11px]">esc</span>

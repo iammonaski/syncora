@@ -153,7 +153,7 @@ export function PageIconPicker({
           </>
         )}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 rounded-2xl p-2.5">
+      <PopoverContent align="start" className="w-72">
         <Input
           autoFocus
           value={query}
