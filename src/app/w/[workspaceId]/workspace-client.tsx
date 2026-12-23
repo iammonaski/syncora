@@ -14,11 +14,14 @@ import {
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 import { useTRPC } from "@/client/trpc";
+import { useOnlineStatus } from "@/client/use-online-status";
 import { WorkspaceSidebarTrigger } from "@/components/layout/workspace-frame";
 import { MembersDialog } from "@/components/members/members-dialog";
+import { ConnectionPill } from "@/components/presence/connection-pill";
 import { useWorkspacePresence } from "@/components/presence/workspace-presence";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { deriveConnectionPill } from "@/domain/connection";
 import { groupPresenceByPage, type PresenceUser } from "@/domain/presence";
 import { buildTree } from "@/domain/tree";
 import type { WorkspaceRoleValue } from "@/shared/schemas";
@@ -82,7 +85,18 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
     trpc.workspaces.get.queryOptions({ workspaceId })
   );
   const pagesQuery = useQuery(trpc.pages.list.queryOptions({ workspaceId }));
-  const { users, currentUserId } = useWorkspacePresence();
+  const online = useOnlineStatus();
+  const { users, currentUserId, status, synced } = useWorkspacePresence();
+  const pill = useMemo(
+    () =>
+      deriveConnectionPill({
+        online,
+        status,
+        synced,
+        unsyncedChanges: 0,
+      }),
+    [online, status, synced]
+  );
 
   const createPage = useMutation(
     trpc.pages.create.mutationOptions({
@@ -147,14 +161,17 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-border bg-background/90 px-2.5 backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:px-4">
-        <WorkspaceSidebarTrigger className="shrink-0" />
-        <div className="flex min-w-0 flex-1 items-center gap-2 text-sm">
+      <header className="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-1.5 border-b border-border bg-background/90 px-2.5 backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:px-4">
+        <div className="flex min-w-0 items-center gap-1.5 text-sm">
+          <WorkspaceSidebarTrigger className="shrink-0" />
           <span className="truncate px-1.5 font-medium text-foreground">
             Home
           </span>
         </div>
-        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        <div className="flex items-center justify-center">
+          <ConnectionPill state={pill} />
+        </div>
+        <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
           {lastEditedAt && (
             <span className="hidden truncate text-xs text-muted-foreground sm:inline">
               Updated {formatDistanceToNow(lastEditedAt, { addSuffix: true })}

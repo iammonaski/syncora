@@ -13,6 +13,7 @@ import { usePageCollab } from "@/client/use-page-collab";
 import { PageIconPicker } from "@/components/editor/emoji-picker";
 import { AccessLostDialog } from "@/components/layout/access-lost-dialog";
 import { PageTopBar } from "@/components/presence/page-top-bar";
+import { useWorkspacePresence } from "@/components/presence/workspace-presence";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -240,7 +241,7 @@ function PageBody({
                 placeholder="Untitled"
                 readOnly={!canEdit}
                 maxLength={200}
-                className="w-full resize-none overflow-hidden rounded-lg bg-transparent p-0 text-[32px] font-semibold leading-[1.15] tracking-[-0.02em] outline-none placeholder:text-muted-foreground/40 focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:text-[40px]"
+                className="w-full resize-none overflow-hidden rounded-lg bg-transparent p-0 text-[32px] font-medium leading-[1.15] tracking-[-0.02em] outline-none placeholder:text-muted-foreground/40 focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:text-[40px]"
                 value={title}
                 onChange={(event) =>
                   setTitle(event.target.value.replace(/\n/g, " "))
@@ -362,15 +363,12 @@ function PageLoadingSkeleton() {
 export function PageClient({
   workspaceId,
   pageId,
-  userId,
-  userName,
 }: {
   workspaceId: string;
   pageId: string;
-  userId: string;
-  userName: string;
 }) {
   const trpc = useTRPC();
+  const { currentUserId, currentUserName } = useWorkspacePresence();
   const pageQuery = useQuery(trpc.pages.get.queryOptions({ pageId }));
 
   if (pageQuery.isLoading) {
@@ -408,8 +406,8 @@ export function PageClient({
       workspaceId={workspaceId}
       pageId={pageId}
       page={pageQuery.data}
-      userId={userId}
-      userName={userName}
+      userId={currentUserId}
+      userName={currentUserName}
     />
   );
 }

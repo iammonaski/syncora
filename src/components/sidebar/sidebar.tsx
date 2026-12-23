@@ -16,6 +16,7 @@ import {
   CaretDown,
   CaretRight,
   CaretUpDown,
+  Check,
   DotsThree,
   FilePlus,
   FileText,
@@ -237,6 +238,7 @@ export function Sidebar({
   const workspaceQuery = useQuery(
     trpc.workspaces.get.queryOptions({ workspaceId })
   );
+  const workspacesQuery = useQuery(trpc.workspaces.list.queryOptions());
   const pagesQuery = useQuery(trpc.pages.list.queryOptions({ workspaceId }));
   const { provider, users, currentUserId } = useWorkspacePresence();
 
@@ -819,7 +821,39 @@ export function Sidebar({
             <span className="min-w-0 flex-1 truncate">{workspaceName}</span>
             <CaretUpDown className="size-3.5 shrink-0 text-muted-foreground" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-48">
+          <DropdownMenuContent align="start" className="w-56">
+            {workspacesQuery.data && workspacesQuery.data.length > 0 && (
+              <>
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
+                  {workspacesQuery.data.map((ws) => {
+                    const initial =
+                      ws.name.trim().charAt(0).toUpperCase() || "W";
+                    const isCurrent = ws.id === workspaceId;
+                    return (
+                      <DropdownMenuItem
+                        key={ws.id}
+                        onClick={() => {
+                          onNavigate?.();
+                          if (!isCurrent) router.push(`/w/${ws.id}`);
+                        }}
+                      >
+                        <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-foreground text-[10px] font-medium text-background">
+                          {initial}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">
+                          {ws.name}
+                        </span>
+                        {isCurrent && (
+                          <Check className="size-4 shrink-0 text-muted-foreground" />
+                        )}
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+              </>
+            )}
             <DropdownMenuItem
               onClick={() => {
                 onNavigate?.();

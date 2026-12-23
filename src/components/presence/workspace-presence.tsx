@@ -14,20 +14,26 @@ import * as Y from "yjs";
 import { createCollabProvider } from "@/client/collab";
 import { getPageIdFromPathname } from "@/client/paths";
 import { pickUserColor } from "@/domain/colors";
+import type { ConnectionStatus } from "@/domain/connection";
 import type { PresenceUser } from "@/domain/presence";
 import { workspaceDocumentName } from "@/shared/documents";
 import { workspacePresenceSchema } from "@/shared/schemas";
 
 export interface WorkspacePresenceValue {
   currentUserId: string;
+  currentUserName: string;
   users: PresenceUser[];
   provider: HocuspocusProvider | null;
+  status: ConnectionStatus;
+  synced: boolean;
   accessLost: boolean;
 }
 
 interface WorkspacePresenceSnapshot {
   provider: HocuspocusProvider | null;
   users: PresenceUser[];
+  status: ConnectionStatus;
+  synced: boolean;
   accessLost: boolean;
 }
 
@@ -75,6 +81,8 @@ function createWorkspacePresenceStore(
   const serverSnapshot: WorkspacePresenceSnapshot = {
     provider: null,
     users: [],
+    status: "connecting",
+    synced: false,
     accessLost: false,
   };
   let snapshot = serverSnapshot;
@@ -83,6 +91,8 @@ function createWorkspacePresenceStore(
   let localPresence: PresenceUser | null = null;
   let cleanup: (() => void) | null = null;
   let teardownTimer: ReturnType<typeof setTimeout> | null = null;
+  let status: ConnectionStatus = "connecting";
+  let synced = false;
 
   const emit = (next: WorkspacePresenceSnapshot) => {
     snapshot = next;
@@ -92,13 +102,23 @@ function createWorkspacePresenceStore(
   const start = () => {
     const doc = new Y.Doc();
     let terminated = false;
+    status = "connecting";
+    synced = false;
     const nextProvider = createCollabProvider(
       workspaceDocumentName(workspaceId),
       doc,
       {
         onTerminalClose: () => {
           terminated = true;
-          emit({ provider: nextProvider, users: [], accessLost: true });
+          status = "disconnected";
+          synced = false;
+          emit({
+            provider: nextProvider,
+            users: [],
+            status,
+            synced,
+            accessLost: true,
+          });
         },
       }
     );
@@ -107,13 +127,29 @@ function createWorkspacePresenceStore(
       emit({
         provider: nextProvider,
         users: readPresence(nextProvider),
+        status,
+        synced,
         accessLost: false,
       });
     };
-    const onSynced = () => {
+    const onStatus = ({ status: nextStatus }: { status: ConnectionStatus }) => {
+      status = nextStatus;
+      if (nextStatus !== "connected") synced = false;
       emit({
         provider: nextProvider,
         users: readPresence(nextProvider),
+        status,
+        synced,
+        accessLost: false,
+      });
+    };
+    const onSynced = ({ state }: { state: boolean }) => {
+      synced = state;
+      emit({
+        provider: nextProvider,
+        users: readPresence(nextProvider),
+        status,
+        synced,
         accessLost: false,
       });
     };
@@ -123,6 +159,7 @@ function createWorkspacePresenceStore(
       }
     };
     nextProvider.on("awarenessChange", onAwarenessChange);
+    nextProvider.on("status", onStatus);
     nextProvider.on("synced", onSynced);
     window.addEventListener("online", onOnline);
 
@@ -130,6 +167,8 @@ function createWorkspacePresenceStore(
     emit({
       provider: nextProvider,
       users: readPresence(nextProvider),
+      status,
+      synced,
       accessLost: false,
     });
     if (localPresence) {
@@ -137,6 +176,8 @@ function createWorkspacePresenceStore(
       emit({
         provider: nextProvider,
         users: readPresence(nextProvider),
+        status,
+        synced,
         accessLost: false,
       });
     }
@@ -144,6 +185,7 @@ function createWorkspacePresenceStore(
     cleanup = () => {
       window.removeEventListener("online", onOnline);
       nextProvider.off("awarenessChange", onAwarenessChange);
+      nextProvider.off("status", onStatus);
       nextProvider.off("synced", onSynced);
       nextProvider.destroy();
       doc.destroy();
@@ -196,6 +238,8 @@ function createWorkspacePresenceStore(
     emit({
       provider: currentProvider,
       users: readPresence(currentProvider),
+      status,
+      synced,
       accessLost: false,
     });
   };
@@ -243,11 +287,22 @@ export function WorkspacePresenceProvider({
   const value = useMemo<WorkspacePresenceValue>(
     () => ({
       currentUserId: userId,
+      currentUserName: userName,
       users: snapshot.users,
       provider: snapshot.provider,
+      status: snapshot.status,
+      synced: snapshot.synced,
       accessLost: snapshot.accessLost,
     }),
-    [userId, snapshot.users, snapshot.provider, snapshot.accessLost]
+    [
+      userId,
+      userName,
+      snapshot.users,
+      snapshot.provider,
+      snapshot.status,
+      snapshot.synced,
+      snapshot.accessLost,
+    ]
   );
 
   return (

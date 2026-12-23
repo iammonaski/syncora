@@ -90,65 +90,71 @@ export function PageTopBar({
   ];
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-border bg-background/90 px-2.5 backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:px-4">
-      <WorkspaceSidebarTrigger className="shrink-0" />
+    <header className="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-1.5 border-b border-border bg-background/90 px-2.5 backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:px-4">
+      <div className="flex min-w-0 items-center gap-1.5">
+        <WorkspaceSidebarTrigger className="shrink-0" />
 
-      <nav
-        aria-label="Breadcrumbs"
-        className="flex min-w-0 flex-1 items-center gap-0.5 text-sm"
-      >
-        {crumbs.map((crumb, index) => {
-          const isCurrent = index === crumbs.length - 1;
-          return (
-            <span
-              key={crumb.id}
-              className={cn(
-                "min-w-0 items-center gap-0.5",
-                isCurrent ? "flex" : "hidden sm:flex"
-              )}
-            >
-              {index > 0 && (
-                <CaretRight className="hidden size-3 shrink-0 text-muted-foreground/50 sm:block" />
-              )}
-              {isCurrent ? (
-                <span
-                  aria-current="page"
-                  className="flex min-w-0 items-center gap-1.5 rounded-full px-1.5 py-1 text-foreground"
-                >
-                  {crumb.icon && (
-                    <span
-                      aria-hidden="true"
-                      className="flex size-4 shrink-0 items-center justify-center text-[15px] leading-none"
-                    >
-                      {crumb.icon}
-                    </span>
-                  )}
-                  <span className="truncate font-medium">{crumb.title}</span>
-                </span>
-              ) : (
-                <Link
-                  href={crumb.href}
-                  className="flex min-w-0 max-w-[180px] items-center gap-1.5 rounded-full px-1.5 py-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                >
-                  {index > 0 && (
-                    <span
-                      aria-hidden="true"
-                      className="flex size-4 shrink-0 items-center justify-center text-[15px] leading-none"
-                    >
-                      {crumb.icon ?? (
-                        <FileText className="size-4 text-muted-foreground" />
-                      )}
-                    </span>
-                  )}
-                  <span className="truncate">{crumb.title}</span>
-                </Link>
-              )}
-            </span>
-          );
-        })}
-      </nav>
+        <nav
+          aria-label="Breadcrumbs"
+          className="flex min-w-0 flex-1 items-center gap-0.5 text-sm"
+        >
+          {crumbs.map((crumb, index) => {
+            const isCurrent = index === crumbs.length - 1;
+            return (
+              <span
+                key={crumb.id}
+                className={cn(
+                  "min-w-0 items-center gap-0.5",
+                  isCurrent ? "flex" : "hidden sm:flex"
+                )}
+              >
+                {index > 0 && (
+                  <CaretRight className="hidden size-3 shrink-0 text-muted-foreground/50 sm:block" />
+                )}
+                {isCurrent ? (
+                  <span
+                    aria-current="page"
+                    className="flex min-w-0 items-center gap-1.5 rounded-full px-1.5 py-1 text-foreground"
+                  >
+                    {crumb.icon && (
+                      <span
+                        aria-hidden="true"
+                        className="flex size-4 shrink-0 items-center justify-center text-[15px] leading-none"
+                      >
+                        {crumb.icon}
+                      </span>
+                    )}
+                    <span className="truncate font-medium">{crumb.title}</span>
+                  </span>
+                ) : (
+                  <Link
+                    href={crumb.href}
+                    className="flex min-w-0 max-w-[180px] items-center gap-1.5 rounded-full px-1.5 py-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    {index > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="flex size-4 shrink-0 items-center justify-center text-[15px] leading-none"
+                      >
+                        {crumb.icon ?? (
+                          <FileText className="size-4 text-muted-foreground" />
+                        )}
+                      </span>
+                    )}
+                    <span className="truncate">{crumb.title}</span>
+                  </Link>
+                )}
+              </span>
+            );
+          })}
+        </nav>
+      </div>
 
-      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+      <div className="flex items-center justify-center">
+        <ConnectionPill state={pill} />
+      </div>
+
+      <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-1.5">
         {viewers.length > 0 && (
           <AvatarGroup
             aria-label="People on this page"
@@ -189,8 +195,6 @@ export function PageTopBar({
             )}
           </AvatarGroup>
         )}
-
-        <ConnectionPill state={pill} />
 
         {canShare && (
           <Button
