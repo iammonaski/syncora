@@ -11,6 +11,7 @@ import {
 } from "react";
 import { SidebarSimple } from "@phosphor-icons/react/dist/ssr";
 import { Sidebar } from "@/components/sidebar/sidebar";
+import type { SidebarUser } from "@/components/sidebar/account-menu";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -98,10 +99,12 @@ export function WorkspaceSidebarTrigger({ className }: { className?: string }) {
 
 function MobileSidebar({
   workspaceId,
+  user,
   open,
   onOpenChange,
 }: {
   workspaceId: string;
+  user: SidebarUser;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -117,6 +120,7 @@ function MobileSidebar({
         </SheetHeader>
         <Sidebar
           workspaceId={workspaceId}
+          user={user}
           className="max-w-none border-r-0 [&>div:first-child]:pr-11"
           onNavigate={() => onOpenChange(false)}
         />
@@ -131,9 +135,11 @@ function MobileSidebar({
  */
 export function WorkspaceFrame({
   workspaceId,
+  user,
   children,
 }: {
   workspaceId: string;
+  user: SidebarUser;
   children: ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -186,6 +192,7 @@ export function WorkspaceFrame({
           <div className="h-full w-[260px]" inert={sidebarCollapsed}>
             <Sidebar
               workspaceId={workspaceId}
+              user={user}
               className="w-[260px] max-w-none border-r border-sidebar-border"
               onCollapse={collapseSidebar}
             />
@@ -195,6 +202,7 @@ export function WorkspaceFrame({
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <MobileSidebar
             workspaceId={workspaceId}
+            user={user}
             open={mobileOpen}
             onOpenChange={setMobileOpen}
           />

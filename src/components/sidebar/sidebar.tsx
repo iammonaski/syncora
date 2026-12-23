@@ -31,6 +31,10 @@ import { treeChangedMessageSchema } from "@/shared/schemas";
 import { useWorkspacePresence } from "@/components/presence/workspace-presence";
 import { MembersDialog } from "@/components/members/members-dialog";
 import { ThemeToggle } from "@/components/theme-toggle";
+import {
+  AccountMenu,
+  type SidebarUser,
+} from "@/components/sidebar/account-menu";
 import { Button } from "@/components/ui/button";
 import {
   CommandDialog,
@@ -123,11 +127,13 @@ function collectDescendantIds(node: TreePageNode): string[] {
 
 export function Sidebar({
   workspaceId,
+  user,
   className,
   onCollapse,
   onNavigate,
 }: {
   workspaceId: string;
+  user: SidebarUser;
   className?: string;
   onCollapse?: () => void;
   onNavigate?: () => void;
@@ -873,14 +879,14 @@ export function Sidebar({
         )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-1 border-t border-sidebar-border p-2.5">
+      <div className="flex shrink-0 items-center gap-1 border-t border-sidebar-border p-2">
+        <AccountMenu user={user} onNavigate={onNavigate} />
         {!canWrite && (
-          <span className="flex-1 px-2 text-[11px] text-muted-foreground">
+          <span className="shrink-0 px-1 text-[11px] text-muted-foreground">
             View only
           </span>
         )}
-        {canWrite && <span className="flex-1" />}
-        <ThemeToggle />
+        <ThemeToggle className="shrink-0" />
       </div>
 
       <Dialog

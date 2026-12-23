@@ -29,7 +29,14 @@ async function PageGate({
       userId={session.user.id}
       userName={session.user.name}
     >
-      <WorkspaceFrame workspaceId={workspaceId}>
+      <WorkspaceFrame
+        workspaceId={workspaceId}
+        user={{
+          name: session.user.name,
+          email: session.user.email,
+          image: session.user.image ?? null,
+        }}
+      >
         <PageClient
           workspaceId={workspaceId}
           pageId={pageId}
