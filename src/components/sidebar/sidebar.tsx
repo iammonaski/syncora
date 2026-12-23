@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -76,6 +83,73 @@ import { groupPresenceByPage } from "@/domain/presence";
 import { buildTree, getDescendantIds, type TreePageNode } from "@/domain/tree";
 
 const ROOT_DESTINATION = "__root__";
+const EXPANDED_STORAGE_PREFIX = "syncora.sidebar.expanded.";
+const EMPTY_EXPANDED_SNAPSHOT = "[]";
+const expandedListeners = new Set<() => void>();
+
+function expandedStorageKey(workspaceId: string): string {
+  return `${EXPANDED_STORAGE_PREFIX}${workspaceId}`;
+}
+
+function subscribeExpanded(listener: () => void) {
+  expandedListeners.add(listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    expandedListeners.delete(listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+function readExpandedSnapshot(workspaceId: string): string {
+  try {
+    return (
+      window.localStorage.getItem(expandedStorageKey(workspaceId)) ??
+      EMPTY_EXPANDED_SNAPSHOT
+    );
+  } catch {
+    return EMPTY_EXPANDED_SNAPSHOT;
+  }
+}
+
+function parseExpandedIds(snapshot: string): Set<string> {
+  try {
+    const parsed: unknown = JSON.parse(snapshot);
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(
+      parsed.filter((item): item is string => typeof item === "string")
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+function writeExpandedIds(workspaceId: string, ids: Set<string>) {
+  try {
+    window.localStorage.setItem(
+      expandedStorageKey(workspaceId),
+      JSON.stringify([...ids])
+    );
+  } catch {
+    // Storage can be unavailable in private or restricted contexts.
+  }
+  for (const listener of expandedListeners) listener();
+}
+
+function getAncestorIds(
+  pageById: Map<string, { parentId: string | null }>,
+  pageId: string | null
+): string[] {
+  const ancestors: string[] = [];
+  const seen = new Set<string>();
+  let current = pageId ? (pageById.get(pageId)?.parentId ?? null) : null;
+  while (current && !seen.has(current)) {
+    seen.add(current);
+    ancestors.push(current);
+    current = pageById.get(current)?.parentId ?? null;
+  }
+  return ancestors;
+}
+
 const movePositionItems: Record<string, string> = {
   start: "Start of list",
   end: "End of list",
@@ -142,7 +216,16 @@ export function Sidebar({
   const router = useRouter();
   const pathname = usePathname();
   const queryClient = useQueryClient();
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const expandedSnapshot = useSyncExternalStore(
+    subscribeExpanded,
+    () => readExpandedSnapshot(workspaceId),
+    () => EMPTY_EXPANDED_SNAPSHOT
+  );
+  const expanded = useMemo(
+    () => parseExpandedIds(expandedSnapshot),
+    [expandedSnapshot]
+  );
+  const autoExpandedForRef = useRef<string | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -221,8 +304,11 @@ export function Sidebar({
       onSuccess: async (created) => {
         await invalidateTree();
         if (created.parentId) {
-          const parentId = created.parentId;
-          setExpanded((prev) => new Set(prev).add(parentId));
+          const next = new Set(
+            parseExpandedIds(readExpandedSnapshot(workspaceId))
+          );
+          next.add(created.parentId);
+          writeExpandedIds(workspaceId, next);
         }
         onNavigate?.();
         router.push(`/w/${workspaceId}/p/${created.id}`);
@@ -306,6 +392,26 @@ export function Sidebar({
     () => new Map(pages.map((page) => [page.id, page])),
     [pages]
   );
+
+  useEffect(() => {
+    if (!currentPageId || pageById.size === 0) return;
+    if (!pageById.has(currentPageId)) return;
+    const key = `${workspaceId}:${currentPageId}`;
+    if (autoExpandedForRef.current === key) return;
+    autoExpandedForRef.current = key;
+
+    const ancestors = getAncestorIds(pageById, currentPageId);
+    if (ancestors.length === 0) return;
+    const current = parseExpandedIds(readExpandedSnapshot(workspaceId));
+    let changed = false;
+    for (const id of ancestors) {
+      if (!current.has(id)) {
+        current.add(id);
+        changed = true;
+      }
+    }
+    if (changed) writeExpandedIds(workspaceId, current);
+  }, [workspaceId, currentPageId, pageById]);
   const pagePresence = useMemo(
     () => groupPresenceByPage(users, { excludeUserId: currentUserId }),
     [users, currentUserId]
@@ -332,12 +438,10 @@ export function Sidebar({
   }, [moveDestinations]);
 
   function toggleExpanded(pageId: string) {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(pageId)) next.delete(pageId);
-      else next.add(pageId);
-      return next;
-    });
+    const next = new Set(parseExpandedIds(readExpandedSnapshot(workspaceId)));
+    if (next.has(pageId)) next.delete(pageId);
+    else next.add(pageId);
+    writeExpandedIds(workspaceId, next);
   }
 
   function startRename(id: string, title: string) {
@@ -477,25 +581,26 @@ export function Sidebar({
           )}
           style={{ paddingLeft: `${depth * 14 + 4}px` }}
         >
-          {hasChildren && (
-            <button
-              type="button"
-              data-tree-toggle="true"
-              aria-label={
-                isExpanded ? `Collapse ${node.title}` : `Expand ${node.title}`
-              }
-              aria-expanded={isExpanded}
-              className="absolute top-1/2 flex h-7 w-4 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none md:h-6"
-              style={{ left: `${depth * 14 - 10}px` }}
-              onClick={() => toggleExpanded(node.id)}
-            >
-              {isExpanded ? (
-                <CaretDown className="size-3.5" />
-              ) : (
-                <CaretRight className="size-3.5" />
-              )}
-            </button>
-          )}
+          <span className="flex size-5 shrink-0 items-center justify-center">
+            {hasChildren && (
+              <button
+                type="button"
+                data-tree-toggle="true"
+                aria-label={
+                  isExpanded ? `Collapse ${node.title}` : `Expand ${node.title}`
+                }
+                aria-expanded={isExpanded}
+                className="flex size-5 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+                onClick={() => toggleExpanded(node.id)}
+              >
+                {isExpanded ? (
+                  <CaretDown className="size-3.5" />
+                ) : (
+                  <CaretRight className="size-3.5" />
+                )}
+              </button>
+            )}
+          </span>
 
           {isRenaming ? (
             <Input
@@ -697,32 +802,24 @@ export function Sidebar({
         className
       )}
     >
-      <div className="flex h-12 shrink-0 items-center gap-0.5 px-3">
-        <Link
-          href={`/w/${workspaceId}`}
-          onClick={onNavigate}
-          className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-xl px-1.5 text-[13px] font-medium transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
-        >
-          <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-foreground text-[10px] font-medium text-background">
-            {workspaceInitial}
-          </span>
-          <span className="truncate">{workspaceName}</span>
-        </Link>
-
+      <div className="flex h-12 shrink-0 items-center gap-1 px-3">
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Workspace menu"
-                className="size-7 rounded-full text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"
+              <button
+                type="button"
+                aria-label={`Workspace menu for ${workspaceName}`}
+                className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-xl px-1.5 text-left text-[13px] font-medium transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
               />
             }
           >
-            <CaretUpDown className="size-4" />
+            <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-foreground text-[10px] font-medium text-background">
+              {workspaceInitial}
+            </span>
+            <span className="min-w-0 flex-1 truncate">{workspaceName}</span>
+            <CaretUpDown className="size-3.5 shrink-0 text-muted-foreground" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuContent align="start" className="w-48">
             <DropdownMenuItem
               onClick={() => {
                 onNavigate?.();
@@ -792,23 +889,6 @@ export function Sidebar({
             <House className="size-4 shrink-0 text-muted-foreground" />
             <span className="truncate">Home</span>
           </Link>
-          {canWrite && (
-            <button
-              type="button"
-              onClick={() =>
-                createPage.mutate({
-                  workspaceId,
-                  parentId: null,
-                  title: "Untitled",
-                })
-              }
-              disabled={createPage.isPending}
-              className="flex h-9 w-full items-center gap-2.5 rounded-xl px-2 text-[13px] text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent/70 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none disabled:opacity-50 md:h-8"
-            >
-              <Plus className="size-4 shrink-0 text-muted-foreground" />
-              <span className="truncate">New page</span>
-            </button>
-          )}
         </nav>
 
         <div className="mt-5 flex h-6 items-center justify-between px-2">
