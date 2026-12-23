@@ -288,7 +288,7 @@ function PageBody({
         {commentsOpen && isDesktop && (
           <aside
             aria-label="Comments"
-            className="hidden w-[320px] shrink-0 animate-in flex-col border-l border-border bg-background duration-200 ease-out fade-in-0 slide-in-from-right-2 md:flex"
+            className="hidden w-[340px] shrink-0 animate-in flex-col border-l border-border bg-background duration-200 ease-out fade-in-0 slide-in-from-right-2 md:flex"
           >
             <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
               <h2 className="text-sm font-medium">Comments</h2>
@@ -302,7 +302,7 @@ function PageBody({
                 <X className="size-4" />
               </Button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="min-h-0 flex-1 overflow-hidden">
               <CommentsPanel editor={editor} canComment={canEdit} />
             </div>
           </aside>
@@ -324,14 +324,17 @@ function PageBody({
             if (!open) setCommentsOpen(false);
           }}
         >
-          <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-sm">
+          <SheetContent
+            side="right"
+            className="w-full gap-0 bg-background p-0 sm:max-w-sm"
+          >
             <SheetHeader className="border-b border-border px-4 py-3 pr-12">
               <SheetTitle>Comments</SheetTitle>
               <SheetDescription className="sr-only">
                 Comment threads for this page
               </SheetDescription>
             </SheetHeader>
-            <div className="min-h-0 flex-1 overflow-y-auto p-2">
+            <div className="min-h-0 flex-1 overflow-hidden">
               <CommentsPanel editor={editor} canComment={canEdit} />
             </div>
           </SheetContent>

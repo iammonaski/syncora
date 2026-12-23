@@ -483,3 +483,190 @@
   color: var(--muted-foreground);
   border-radius: 8px;
 }
+
+/* Comments sidebar: X-style social feed with hairline dividers and reply lines. */
+.syncora-comments .bn-threads-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.syncora-comments .bn-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background-color: transparent;
+  color: var(--foreground);
+  box-shadow: none;
+  outline: none;
+  transition: background-color 140ms ease;
+}
+
+.syncora-comments .bn-thread:hover {
+  background-color: color-mix(in srgb, var(--muted) 42%, transparent);
+}
+
+.syncora-comments .bn-thread.selected,
+.dark .syncora-comments .bn-thread.selected {
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background-color: color-mix(in srgb, var(--primary) 4%, transparent);
+  box-shadow: inset 2px 0 0 var(--primary);
+}
+
+.syncora-comments .bn-thread-orphaned {
+  opacity: 0.78;
+}
+
+.syncora-comments .bn-thread .bn-header-text {
+  margin-left: 42px;
+  border-left: 2px solid color-mix(in srgb, var(--warning) 75%, transparent);
+  padding: 1px 0 1px 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+
+.syncora-comments .bn-thread-comments {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0;
+  border-bottom: 0;
+}
+
+.syncora-comments .bn-thread-comment {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0 0 0 42px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Vertical thread connector line down the avatar column (X-style). */
+.syncora-comments .bn-thread-comment:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 38px;
+  bottom: -10px;
+  width: 2px;
+  border-radius: 9999px;
+  background-color: var(--border);
+}
+
+/* Header row inside BlockNote's shadcn Comment component. */
+.syncora-comments
+  .bn-thread-comment
+  > div:not(.bn-comment-toolbar):first-of-type {
+  min-height: 20px;
+  gap: 6px;
+}
+
+.syncora-comments
+  .bn-thread-comment
+  > div:not(.bn-comment-toolbar):first-of-type
+  > [data-slot="avatar"] {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 32px;
+  height: 32px;
+}
+
+.syncora-comments .bn-thread-comment span.font-bold {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.syncora-comments .bn-thread-comment span.text-xs {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.syncora-comments .bn-thread-comment span.text-xs::before {
+  content: "· ";
+  color: var(--muted-foreground);
+  opacity: 0.7;
+}
+
+.syncora-comments .bn-thread .bn-editor {
+  padding: 0;
+  font-family:
+    var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, sans-serif;
+  font-size: 13.5px;
+  line-height: 1.5;
+  background-color: transparent;
+}
+
+.syncora-comments .bn-thread-composer {
+  margin-top: 2px;
+  margin-left: 42px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background-color: color-mix(in srgb, var(--muted) 45%, transparent);
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.syncora-comments .bn-thread-composer:focus-within {
+  border-color: color-mix(in srgb, var(--ring) 60%, transparent);
+  background-color: var(--background);
+}
+
+.syncora-comments .bn-thread .bn-resolved-text {
+  font-size: 12.5px;
+  font-style: normal;
+  color: var(--muted-foreground);
+}
+
+.syncora-comments .bn-thread-expand-prompt {
+  margin-left: 42px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--primary);
+}
+
+.syncora-comments .bn-comment-toolbar {
+  top: -2px;
+  right: -4px;
+}
+
+.syncora-comments .bn-comment-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background-color: var(--popover);
+  box-shadow: 0 2px 10px color-mix(in oklch, var(--foreground) 8%, transparent);
+}
+
+.syncora-comments .bn-comment-reaction {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background-color: color-mix(in srgb, var(--muted) 65%, transparent);
+  color: var(--foreground);
+  font-size: 12px;
+}
+
+.syncora-comments .bn-comment-reactions {
+  margin-top: 4px;
+  gap: 4px;
+}
