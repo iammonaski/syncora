@@ -122,7 +122,7 @@ function SlashMenuItem({
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => onSelect(item)}
       className={cn(
-        "flex h-9 w-full cursor-default items-center gap-2.5 rounded-xl px-2.5 text-left text-[13px] transition-colors select-none",
+        "flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 text-left text-[13px] transition-colors select-none",
         selected
           ? "bg-accent text-accent-foreground"
           : "text-popover-foreground hover:bg-accent/70"
