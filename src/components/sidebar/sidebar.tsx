@@ -662,7 +662,7 @@ export function Sidebar({
                   {pageById.get(node.id)?.updatedAt && (
                     <>
                       <DropdownMenuSeparator />
-                      <div className="px-2.5 py-1 text-[11px] leading-relaxed text-muted-foreground">
+                      <div className="px-3 py-1.5 text-xs leading-relaxed text-muted-foreground">
                         Last edited{" "}
                         {formatDistanceToNow(
                           new Date(pageById.get(node.id)!.updatedAt),
