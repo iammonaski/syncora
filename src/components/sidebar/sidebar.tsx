@@ -588,7 +588,7 @@ export function Sidebar({
                 >
                   <DotsThree className="size-4" weight="bold" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuContent align="end" className="w-56">
                   <DropdownMenuGroup>
                     <DropdownMenuLabel className="truncate">
                       {node.title}
@@ -631,7 +631,7 @@ export function Sidebar({
                       <ArrowsOutCardinal className="size-4" />
                       Move to
                     </DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent className="w-52">
+                    <DropdownMenuSubContent className="w-48">
                       <DropdownMenuItem onClick={() => movePageTo(node, null)}>
                         Top level
                       </DropdownMenuItem>
@@ -723,7 +723,7 @@ export function Sidebar({
           >
             <CaretUpDown className="size-4" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuContent align="end" className="w-48">
             <DropdownMenuItem
               onClick={() => {
                 onNavigate?.();

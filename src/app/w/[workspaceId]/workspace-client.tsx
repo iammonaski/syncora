@@ -96,6 +96,16 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
     () => new Map(pages.map((page) => [page.id, page])),
     [pages]
   );
+  const lastEditedAt = useMemo(() => {
+    let latest: number | null = null;
+    for (const page of pages) {
+      const time = new Date(page.updatedAt).getTime();
+      if (Number.isFinite(time) && (latest === null || time > latest)) {
+        latest = time;
+      }
+    }
+    return latest === null ? null : new Date(latest);
+  }, [pages]);
 
   const workspace = workspaceQuery.data;
   const isOwner = workspace?.role === "owner";
@@ -114,25 +124,32 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-border bg-background/90 px-2.5 backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:px-4">
-        <WorkspaceSidebarTrigger className="shrink-0" />
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm text-muted-foreground">
+      <header className="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-1.5 border-b border-border bg-background/90 px-2.5 backdrop-blur supports-[backdrop-filter]:bg-background/75 sm:px-4">
+        <div className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+          <WorkspaceSidebarTrigger className="shrink-0" />
           <span className="truncate">Home</span>
         </div>
-        {workspace && (
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={isOwner ? "Invite people" : "Members"}
-            onClick={() => setMembersOpen(true)}
-            className="h-8 gap-1.5 rounded-full px-2 text-muted-foreground hover:text-foreground"
-          >
-            <UsersThree className="size-4" />
-            <span className="hidden sm:inline">
-              {isOwner ? "Invite people" : "Members"}
-            </span>
-          </Button>
+        {lastEditedAt && (
+          <span className="hidden min-w-0 max-w-[40vw] truncate px-2 text-xs text-muted-foreground sm:block">
+            Last edited {formatDistanceToNow(lastEditedAt, { addSuffix: true })}
+          </span>
         )}
+        <div className="flex justify-end">
+          {workspace && (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={isOwner ? "Invite people" : "Members"}
+              onClick={() => setMembersOpen(true)}
+              className="h-8 gap-1.5 rounded-full px-2 text-muted-foreground hover:text-foreground"
+            >
+              <UsersThree className="size-4" />
+              <span className="hidden sm:inline">
+                {isOwner ? "Invite people" : "Members"}
+              </span>
+            </Button>
+          )}
+        </div>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">

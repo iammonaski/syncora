@@ -71,7 +71,7 @@ export function AccountMenu({
         <span className="min-w-0 flex-1 truncate font-medium">{user.name}</span>
         <CaretUpDown className="size-3.5 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" className="w-64">
+      <DropdownMenuContent side="top" align="start" className="w-60">
         <DropdownMenuGroup>
           <DropdownMenuLabel className="truncate font-normal">
             {user.email}
