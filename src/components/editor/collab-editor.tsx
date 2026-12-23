@@ -80,6 +80,14 @@ function EditorContent({
 
   const editor = useCreateBlockNote(
     withCollaboration({
+      placeholders: {
+        default: "Write something, or type '/' for commands…",
+        heading: "Heading",
+        bulletListItem: "List",
+        numberedListItem: "List",
+        checkListItem: "To-do",
+        emptyDocument: "Write something, or type '/' for commands…",
+      },
       collaboration: {
         fragment: doc.getXmlFragment("document-store"),
         user: {
@@ -117,7 +125,7 @@ function EditorContent({
       comments={canComment}
       formattingToolbar={canComment}
       slashMenu={false}
-      className="syncora-editor min-h-64"
+      className="syncora-editor min-h-[40vh]"
       theme={theme}
     >
       <SuggestionMenuController

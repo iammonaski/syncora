@@ -162,6 +162,28 @@ function PageBody({
     }
   }
 
+  function focusEditorAt(placement: "start" | "end") {
+    if (!canEdit || !editor) return;
+    const blocks = editor.document;
+    const target =
+      placement === "start" ? blocks[0] : blocks[blocks.length - 1];
+    if (!target) return;
+    editor.focus();
+    editor.setTextCursorPosition(target, placement);
+  }
+
+  function handleArticleClick(event: React.MouseEvent<HTMLElement>) {
+    const target = event.target as HTMLElement;
+    if (
+      target.closest(
+        "button, a, input, textarea, select, [contenteditable='true'], [role='option'], [role='menu']"
+      )
+    ) {
+      return;
+    }
+    focusEditorAt("end");
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageTopBar
@@ -173,31 +195,37 @@ function PageBody({
         onToggleComments={() => setCommentsOpen((open) => !open)}
       />
 
+      {(pill.kind === "offline" || !canEdit) && (
+        <div className="flex shrink-0 flex-col gap-1 border-b border-border bg-muted/30 px-4 py-2 sm:px-5">
+          {pill.kind === "offline" && (
+            <p
+              role="status"
+              className="flex items-center gap-2 text-xs text-muted-foreground"
+            >
+              <WifiSlash className="size-3.5 shrink-0" />
+              You&apos;re offline. Changes will sync when you&apos;re back.
+            </p>
+          )}
+          {!canEdit && (
+            <p
+              role="status"
+              className="flex items-center gap-2 text-xs text-muted-foreground"
+            >
+              <Eye className="size-3.5 shrink-0" />
+              You have view-only access
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className="min-w-0 flex-1 overflow-y-auto">
-          <article className="mx-auto flex w-full max-w-[760px] flex-col gap-5 px-5 py-8 sm:px-10 sm:py-12 lg:px-14">
-            {pill.kind === "offline" && (
-              <p
-                role="status"
-                className="flex items-center gap-2 rounded-2xl border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
-              >
-                <WifiSlash className="size-4 shrink-0" />
-                You&apos;re offline. Changes will sync when you&apos;re back.
-              </p>
-            )}
-
-            {!canEdit && (
-              <p
-                role="status"
-                className="flex items-center gap-2 rounded-2xl border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
-              >
-                <Eye className="size-4 shrink-0" />
-                You have view-only access
-              </p>
-            )}
-
+          <article
+            className="mx-auto flex min-h-full w-full max-w-[800px] cursor-text flex-col px-5 pt-8 pb-16 sm:px-10 sm:pt-10 lg:px-12"
+            onClick={handleArticleClick}
+          >
             <div className="flex flex-col">
-              <div className="mb-2">
+              <div className="mb-1 flex min-h-8 items-center">
                 <PageIconPicker
                   icon={page.icon}
                   canEdit={canEdit}
@@ -212,7 +240,7 @@ function PageBody({
                 placeholder="Untitled"
                 readOnly={!canEdit}
                 maxLength={200}
-                className="w-full resize-none overflow-hidden rounded-xl bg-transparent p-0 text-[32px] font-medium leading-[1.15] tracking-[-0.02em] outline-none placeholder:text-muted-foreground/50 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:text-[40px]"
+                className="w-full resize-none overflow-hidden rounded-lg bg-transparent p-0 text-[32px] font-semibold leading-[1.15] tracking-[-0.02em] outline-none placeholder:text-muted-foreground/40 focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:text-[40px]"
                 value={title}
                 onChange={(event) =>
                   setTitle(event.target.value.replace(/\n/g, " "))
@@ -222,6 +250,7 @@ function PageBody({
                   if (event.key === "Enter") {
                     event.preventDefault();
                     event.currentTarget.blur();
+                    focusEditorAt("start");
                   }
                   if (event.key === "Escape") {
                     event.preventDefault();
@@ -231,21 +260,27 @@ function PageBody({
               />
             </div>
 
-            {connection ? (
-              <CollabEditor
-                key={connection.id}
-                doc={connection.doc}
-                provider={connection.provider}
-                userId={userId}
-                userName={userName}
-                workspaceId={workspaceId}
-                role={page.role}
-                editable={canEdit}
-                onEditorReady={handleEditorReady}
-              />
-            ) : (
-              <Skeleton className="min-h-64 rounded-2xl" />
-            )}
+            <div className="mt-4">
+              {connection ? (
+                <CollabEditor
+                  key={connection.id}
+                  doc={connection.doc}
+                  provider={connection.provider}
+                  userId={userId}
+                  userName={userName}
+                  workspaceId={workspaceId}
+                  role={page.role}
+                  editable={canEdit}
+                  onEditorReady={handleEditorReady}
+                />
+              ) : (
+                <div className="space-y-3 pt-1" aria-hidden="true">
+                  <Skeleton className="h-4 w-full rounded-lg" />
+                  <Skeleton className="h-4 w-11/12 rounded-lg" />
+                  <Skeleton className="h-4 w-4/5 rounded-lg" />
+                </div>
+              )}
+            </div>
           </article>
         </div>
 
@@ -311,10 +346,14 @@ function PageLoadingSkeleton() {
       <div className="flex h-12 shrink-0 items-center border-b border-border px-4">
         <Skeleton className="h-4 w-40 rounded-lg" />
       </div>
-      <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col gap-5 px-5 py-8 sm:px-10 sm:py-12 lg:px-14">
-        <Skeleton className="size-10 rounded-xl" />
-        <Skeleton className="h-10 w-2/3 rounded-xl" />
-        <Skeleton className="h-48 rounded-2xl" />
+      <div className="mx-auto flex w-full max-w-[800px] flex-1 flex-col px-5 pt-8 sm:px-10 sm:pt-10 lg:px-12">
+        <Skeleton className="mb-4 size-8 rounded-xl" />
+        <Skeleton className="h-10 w-2/3 rounded-lg" />
+        <div className="mt-8 space-y-3">
+          <Skeleton className="h-4 w-full rounded-lg" />
+          <Skeleton className="h-4 w-11/12 rounded-lg" />
+          <Skeleton className="h-4 w-4/5 rounded-lg" />
+        </div>
       </div>
     </div>
   );

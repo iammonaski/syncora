@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { FileText, X } from "@phosphor-icons/react/dist/ssr";
+import { Smiley, X } from "@phosphor-icons/react/dist/ssr";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -103,19 +104,11 @@ export function PageIconPicker({
   }, [query]);
 
   if (!canEdit) {
+    if (!icon) return null;
     return (
-      <span className="flex size-10 shrink-0 items-center justify-center text-[34px] leading-none">
-        {icon ? (
-          <span aria-hidden="true">{icon}</span>
-        ) : (
-          <FileText
-            className="size-7 text-muted-foreground/70"
-            aria-hidden="true"
-          />
-        )}
-        <span className="sr-only">
-          {icon ? "Page icon" : "Default page icon"}
-        </span>
+      <span className="flex size-11 shrink-0 items-center justify-center text-[38px] leading-none">
+        <span aria-hidden="true">{icon}</span>
+        <span className="sr-only">Page icon</span>
       </span>
     );
   }
@@ -139,7 +132,12 @@ export function PageIconPicker({
           <button
             type="button"
             aria-label={icon ? "Change page icon" : "Add page icon"}
-            className="group flex size-10 shrink-0 items-center justify-center rounded-xl text-[34px] leading-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+            className={cn(
+              "group flex shrink-0 items-center justify-center rounded-xl transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50",
+              icon
+                ? "size-11 text-[38px] leading-none hover:bg-muted"
+                : "h-8 gap-1.5 px-2 text-xs text-muted-foreground/70 hover:bg-muted hover:text-muted-foreground"
+            )}
             disabled={pending}
           />
         }
@@ -147,10 +145,12 @@ export function PageIconPicker({
         {icon ? (
           <span aria-hidden="true">{icon}</span>
         ) : (
-          <FileText
-            className="size-7 text-muted-foreground/60 transition-colors group-hover:text-muted-foreground"
-            aria-hidden="true"
-          />
+          <>
+            <Smiley className="size-4" aria-hidden="true" />
+            <span className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 max-sm:opacity-100">
+              Add icon
+            </span>
+          </>
         )}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 rounded-2xl p-2.5">

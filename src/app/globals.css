@@ -183,3 +183,256 @@
   --bn-border-color: oklch(1 0 0 / 10%);
   --bn-border-color-strong: oklch(0.65 0 0);
 }
+
+/* The note surface uses our type scale and tokens instead of BlockNote defaults. */
+.syncora-editor.bn-root {
+  --bn-font-family-default:
+    var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --bn-editor-font-family:
+    var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --bn-radius-small: 6px;
+  --bn-radius-medium: 10px;
+  --bn-radius-large: 12px;
+}
+
+.syncora-editor .bn-editor {
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  color: var(--foreground);
+  min-height: 40vh;
+  padding-bottom: 28vh;
+}
+
+.syncora-editor .bn-editor .bn-block-content {
+  padding-block: 4px;
+}
+
+/* Headings: calm scale, semibold, generous space above. */
+.syncora-editor .bn-editor [data-content-type="heading"] {
+  --level: 1.875rem;
+  padding-top: 28px;
+  padding-bottom: 6px;
+}
+
+.syncora-editor .bn-editor [data-content-type="heading"][data-level="2"] {
+  --level: 1.5rem;
+  padding-top: 24px;
+  padding-bottom: 4px;
+}
+
+.syncora-editor .bn-editor [data-content-type="heading"][data-level="3"] {
+  --level: 1.25rem;
+  padding-top: 20px;
+  padding-bottom: 2px;
+}
+
+.syncora-editor .bn-editor [data-content-type="heading"][data-level="4"] {
+  --level: 1.125rem;
+  padding-top: 14px;
+  padding-bottom: 2px;
+}
+
+.syncora-editor .bn-editor [data-content-type="heading"][data-level="5"],
+.syncora-editor .bn-editor [data-content-type="heading"][data-level="6"] {
+  --level: 1rem;
+  padding-top: 10px;
+  padding-bottom: 2px;
+}
+
+.syncora-editor .bn-editor [data-prev-level="1"] {
+  --prev-level: 1.875rem;
+}
+
+.syncora-editor .bn-editor [data-prev-level="2"] {
+  --prev-level: 1.5rem;
+}
+
+.syncora-editor .bn-editor [data-prev-level="3"] {
+  --prev-level: 1.25rem;
+}
+
+.syncora-editor .bn-editor [data-prev-level="4"] {
+  --prev-level: 1.125rem;
+}
+
+.syncora-editor .bn-editor [data-prev-level="5"],
+.syncora-editor .bn-editor [data-prev-level="6"] {
+  --prev-level: 1rem;
+}
+
+.syncora-editor
+  .bn-editor
+  .bn-block-outer:not([data-prev-type])
+  > .bn-block
+  > .bn-block-content[data-content-type="heading"],
+.syncora-editor
+  .bn-editor
+  .bn-block-outer:not([data-prev-type])
+  > .bn-block
+  > .bn-toggle-frame
+  > .bn-toggle-slot
+  > .bn-block-content[data-content-type="heading"] {
+  font-size: var(--level);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+
+/* Preserve BlockNote's transient heading-size transition while typing. */
+.syncora-editor
+  .bn-editor
+  .bn-block-outer[data-prev-type="heading"]
+  > .bn-block
+  > .bn-block-content,
+.syncora-editor
+  .bn-editor
+  .bn-block-outer[data-prev-type="heading"]
+  > .bn-block
+  > .bn-toggle-frame
+  > .bn-toggle-slot
+  > .bn-block-content {
+  font-size: var(--prev-level);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+
+.syncora-editor
+  .bn-editor
+  .bn-block-outer:first-child
+  > .bn-block
+  > .bn-block-content[data-content-type="heading"],
+.syncora-editor
+  .bn-editor
+  .bn-block-outer:first-child
+  > .bn-block
+  > .bn-toggle-frame
+  > .bn-toggle-slot
+  > .bn-block-content[data-content-type="heading"] {
+  padding-top: 0;
+}
+
+/* Lists, checkboxes and quotes. */
+.syncora-editor .bn-editor [data-content-type="bulletListItem"],
+.syncora-editor .bn-editor [data-content-type="numberedListItem"],
+.syncora-editor .bn-editor [data-content-type="checkListItem"] {
+  padding-block: 2px;
+}
+
+.syncora-editor
+  .bn-editor
+  .bn-block-content[data-content-type="bulletListItem"]:before,
+.syncora-editor
+  .bn-editor
+  .bn-block-content[data-content-type="numberedListItem"]:before {
+  min-width: 22px;
+  padding-inline-end: 4px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.syncora-editor
+  .bn-editor
+  .bn-block-content[data-content-type="checkListItem"]
+  > div:has(> input) {
+  height: 28px;
+}
+
+.syncora-editor
+  .bn-editor
+  .bn-block-content[data-content-type="checkListItem"]
+  > div
+  > input {
+  width: 16px;
+  height: 16px;
+  margin-inline: 3px 10px;
+  border-radius: 5px;
+  accent-color: var(--primary);
+}
+
+.syncora-editor .bn-editor [data-content-type="quote"] blockquote {
+  border-inline-start: 3px solid
+    color-mix(in oklch, var(--foreground) 22%, transparent);
+  color: var(--foreground);
+  padding-inline-start: 1rem;
+  margin-block: 4px;
+}
+
+/* Code blocks use the same surface tokens as the rest of the app. */
+.syncora-editor .bn-editor .bn-block-content[data-content-type="codeBlock"] {
+  background-color: var(--muted);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin-block: 6px;
+}
+
+.syncora-editor
+  .bn-editor
+  .bn-block-content[data-content-type="codeBlock"]
+  > pre {
+  padding: 16px 18px;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.syncora-editor .bn-editor [data-content-type="divider"] hr {
+  border-top-color: var(--border);
+  margin-block: 16px;
+}
+
+.syncora-editor .bn-editor [data-content-type="table"] th,
+.syncora-editor .bn-editor [data-content-type="table"] td {
+  border-color: var(--border);
+  padding: 8px 12px;
+}
+
+.syncora-editor .bn-editor [data-content-type="table"] th {
+  background-color: var(--muted);
+  font-weight: 500;
+}
+
+/* Inline styles and links. */
+.syncora-editor .bn-editor .bn-inline-content a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.syncora-editor .bn-editor .bn-inline-content code {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.875em;
+  background-color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.1em 0.35em;
+}
+
+.syncora-editor .bn-editor .bn-inline-content::selection,
+.syncora-editor .bn-editor .bn-inline-content *::selection {
+  background-color: color-mix(in oklch, var(--primary) 22%, transparent);
+}
+
+/* Quiet, non-italic placeholder copy. */
+.syncora-editor
+  .bn-editor
+  .bn-block-content:has(.ProseMirror-trailingBreak:only-child):after {
+  color: var(--muted-foreground);
+  font-style: normal;
+}
+
+/* Editor chrome: match the rounded popover language. */
+.syncora-editor .bn-toolbar,
+.syncora-editor .bn-menu-dropdown {
+  border-radius: 14px;
+  border-color: var(--border);
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 10px 30px
+    color-mix(in oklch, var(--foreground) 12%, transparent);
+}
+
+.syncora-editor .bn-side-menu-button {
+  color: var(--muted-foreground);
+  border-radius: 8px;
+}
