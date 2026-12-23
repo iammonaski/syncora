@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,6 +26,28 @@ const roleLabels: Record<WorkspaceRoleValue, string> = {
   viewer: "Viewer",
 };
 
+function EmptyPageProperty({
+  icon,
+  label,
+  value,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="-mx-2 flex items-center gap-3 px-2 py-1.5 text-sm">
+      <span className="shrink-0 text-muted-foreground [&>svg]:size-4">
+        {icon}
+      </span>
+      <span className="w-28 shrink-0 truncate text-muted-foreground sm:w-36">
+        {label}
+      </span>
+      <span className="min-w-0 truncate text-muted-foreground/70">{value}</span>
+    </div>
+  );
+}
+
 function WorkspaceLoading() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-5 py-10 sm:px-10 sm:py-14">
@@ -50,6 +72,7 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [membersOpen, setMembersOpen] = useState(false);
+  const [firstPageTitle, setFirstPageTitle] = useState("");
   const workspaceQuery = useQuery(
     trpc.workspaces.get.queryOptions({ workspaceId })
   );
@@ -80,11 +103,12 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
   const workspaceName = workspace?.name ?? "Workspace";
   const workspaceInitial = workspaceName.trim().charAt(0).toUpperCase() || "W";
 
-  function createRootPage() {
+  function createRootPage(title = "Untitled") {
+    const trimmed = title.trim();
     createPage.mutate({
       workspaceId,
       parentId: null,
-      title: "Untitled",
+      title: trimmed || "Untitled",
     });
   }
 
@@ -154,7 +178,7 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
 
               {canWrite && (
                 <Button
-                  onClick={createRootPage}
+                  onClick={() => createRootPage()}
                   disabled={createPage.isPending}
                   className="h-9 shrink-0 rounded-full"
                 >
@@ -206,24 +230,69 @@ export function WorkspaceClient({ workspaceId }: { workspaceId: string }) {
                   </Button>
                 </div>
               ) : tree.length === 0 ? (
-                <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border px-6 py-12 text-center">
-                  <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                    <FileText className="size-5" />
-                  </span>
-                  <p className="mt-3 text-sm font-medium">No pages yet</p>
-                  <p className="mt-1 max-w-xs text-sm text-muted-foreground">
-                    Pages you create will show up here and in the sidebar.
-                  </p>
-                  {canWrite && (
-                    <Button
-                      variant="outline"
-                      onClick={createRootPage}
-                      disabled={createPage.isPending}
-                      className="mt-4 h-9 rounded-full"
+                <div className="py-2">
+                  {canWrite ? (
+                    <form
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        createRootPage(firstPageTitle);
+                      }}
                     >
-                      <Plus className="size-4" />
-                      Create a page
-                    </Button>
+                      <input
+                        aria-label="New page title"
+                        placeholder="New page"
+                        value={firstPageTitle}
+                        onChange={(event) =>
+                          setFirstPageTitle(event.target.value)
+                        }
+                        maxLength={200}
+                        disabled={createPage.isPending}
+                        className="w-full rounded-lg bg-transparent p-0 text-[32px] font-semibold leading-[1.15] tracking-[-0.02em] outline-none placeholder:text-muted-foreground/40 focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60 sm:text-[40px]"
+                      />
+                      <div className="mt-7 space-y-0.5">
+                        <EmptyPageProperty
+                          icon={<FileText />}
+                          label="Pages"
+                          value="Empty"
+                        />
+                        <EmptyPageProperty
+                          icon={<UsersThree />}
+                          label="Members"
+                          value={String(workspace.members.length)}
+                        />
+                      </div>
+                      <p className="mt-8 border-t border-border pt-6 text-sm text-muted-foreground">
+                        Press Enter to create an empty page, or{" "}
+                        <button
+                          type="submit"
+                          disabled={createPage.isPending}
+                          className="underline decoration-muted-foreground/50 underline-offset-2 transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+                        >
+                          create a page
+                        </button>
+                      </p>
+                    </form>
+                  ) : (
+                    <div>
+                      <p className="text-[32px] font-semibold leading-[1.15] tracking-[-0.02em] text-muted-foreground/40 sm:text-[40px]">
+                        New page
+                      </p>
+                      <div className="mt-7 space-y-0.5">
+                        <EmptyPageProperty
+                          icon={<FileText />}
+                          label="Pages"
+                          value="Empty"
+                        />
+                        <EmptyPageProperty
+                          icon={<UsersThree />}
+                          label="Members"
+                          value={String(workspace.members.length)}
+                        />
+                      </div>
+                      <p className="mt-8 border-t border-border pt-6 text-sm text-muted-foreground">
+                        Pages shared in this workspace will appear here.
+                      </p>
+                    </div>
                   )}
                 </div>
               ) : (
