@@ -223,7 +223,7 @@ export function EditorSlashMenu({
                 />
               ))}
               {groupIndex < groups.length - 1 && (
-                <div role="separator" className="mx-2 my-1.5 h-px bg-border" />
+                <div role="separator" className="mx-3 my-1.5 h-px bg-border" />
               )}
             </div>
           ))
