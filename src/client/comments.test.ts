@@ -47,6 +47,42 @@ describe("comment role permissions", () => {
     ).rejects.toThrow("Not authorized");
     doc.destroy();
   });
+
+  it("prevents an editor from adding a second reaction to the same comment", async () => {
+    const doc = new Y.Doc();
+    const store = createCommentThreadStore(doc, "editor-1", "editor");
+    const thread = await store.createThread({
+      initialComment: {
+        body: [
+          {
+            id: "b1",
+            type: "paragraph",
+            props: {},
+            content: [{ type: "text", text: "nice", styles: {} }],
+            children: [],
+          },
+        ],
+      },
+    });
+    const commentId = thread.comments[0]!.id;
+
+    await store.addReaction({ threadId: thread.id, commentId, emoji: "👍" });
+
+    const commentAfterFirst = store.getThread(thread.id).comments[0]!;
+    expect(store.auth.canAddReaction(commentAfterFirst)).toBe(false);
+    expect(store.auth.canAddReaction(commentAfterFirst, "❤️")).toBe(false);
+    expect(store.auth.canDeleteReaction(commentAfterFirst, "👍")).toBe(true);
+
+    await expect(
+      store.addReaction({ threadId: thread.id, commentId, emoji: "❤️" })
+    ).rejects.toThrow("Not authorized");
+
+    await store.deleteReaction({ threadId: thread.id, commentId, emoji: "👍" });
+    const commentAfterDelete = store.getThread(thread.id).comments[0]!;
+    expect(store.auth.canAddReaction(commentAfterDelete)).toBe(true);
+
+    doc.destroy();
+  });
 });
 
 describe("createCommentUserResolver", () => {

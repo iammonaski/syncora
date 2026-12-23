@@ -5,7 +5,13 @@ import Link from "next/link";
 import type { BlockNoteEditor } from "@blocknote/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Eye, FileX, WifiSlash, X } from "@phosphor-icons/react/dist/ssr";
+import {
+  ChatCircle,
+  Eye,
+  FileX,
+  WifiSlash,
+  X,
+} from "@phosphor-icons/react/dist/ssr";
 import { toast } from "sonner";
 import { useTRPC } from "@/client/trpc";
 import { useIsDesktop } from "@/client/use-is-desktop";
@@ -288,10 +294,13 @@ function PageBody({
         {commentsOpen && isDesktop && (
           <aside
             aria-label="Comments"
-            className="hidden w-[340px] shrink-0 animate-in flex-col border-l border-border bg-background duration-200 ease-out fade-in-0 slide-in-from-right-2 md:flex"
+            className="hidden w-[360px] shrink-0 animate-in flex-col border-l border-border bg-muted/20 duration-200 ease-out fade-in-0 slide-in-from-right-2 md:flex lg:w-[380px]"
           >
-            <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
-              <h2 className="text-sm font-medium">Comments</h2>
+            <div className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-background/80 px-4 backdrop-blur-xs">
+              <div className="flex items-center gap-2">
+                <ChatCircle className="size-4 text-muted-foreground" />
+                <h2 className="text-sm font-medium">Comments</h2>
+              </div>
               <Button
                 variant="ghost"
                 size="icon"
@@ -326,10 +335,13 @@ function PageBody({
         >
           <SheetContent
             side="right"
-            className="w-full gap-0 bg-background p-0 sm:max-w-sm"
+            className="w-full gap-0 bg-muted/20 p-0 sm:max-w-sm"
           >
-            <SheetHeader className="border-b border-border px-4 py-3 pr-12">
-              <SheetTitle>Comments</SheetTitle>
+            <SheetHeader className="border-b border-border bg-background px-4 py-3 pr-12">
+              <SheetTitle className="flex items-center gap-2 text-sm font-medium">
+                <ChatCircle className="size-4 text-muted-foreground" />
+                Comments
+              </SheetTitle>
               <SheetDescription className="sr-only">
                 Comment threads for this page
               </SheetDescription>

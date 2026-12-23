@@ -2,6 +2,7 @@
 
 import type { User } from "@blocknote/core";
 import {
+  type CommentData,
   DefaultThreadStoreAuth,
   ThreadStoreAuth,
 } from "@blocknote/core/comments";
@@ -49,6 +50,27 @@ export class ReadOnlyThreadStoreAuth extends ThreadStoreAuth {
   }
 }
 
+/**
+ * Editor/owner thread auth that limits each user to one reaction per comment
+ * (they can still click their existing reaction badge to remove it).
+ */
+export class EditorThreadStoreAuth extends DefaultThreadStoreAuth {
+  private readonly currentUserId: string;
+
+  constructor(userId: string) {
+    super(userId, "editor");
+    this.currentUserId = userId;
+  }
+
+  override canAddReaction(comment: CommentData, emoji?: string): boolean {
+    const hasReacted = comment.reactions.some((reaction) =>
+      reaction.userIds.includes(this.currentUserId)
+    );
+    if (hasReacted) return false;
+    return super.canAddReaction(comment, emoji);
+  }
+}
+
 export function canCommentAs(role: WorkspaceRoleValue): boolean {
   return role !== "viewer";
 }
@@ -65,7 +87,7 @@ export function createCommentThreadStore(
   role: WorkspaceRoleValue
 ): YjsThreadStore {
   const auth = canCommentAs(role)
-    ? new DefaultThreadStoreAuth(userId, "editor")
+    ? new EditorThreadStoreAuth(userId)
     : new ReadOnlyThreadStoreAuth();
   return new YjsThreadStore(userId, doc.getMap("threads"), auth);
 }
