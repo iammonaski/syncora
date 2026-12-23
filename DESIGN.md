@@ -29,7 +29,7 @@ All of these are registered as Tailwind colour utilities (`bg-primary`, `text-de
 
 ## Type
 
-- UI: **Geist Sans** (`geist` via `next/font`). Code blocks and IDs: **Geist Mono**. Weights 400 and 500 only.
+- UI: **Plus Jakarta Sans** (`next/font/google`). Code blocks and IDs: **Geist Mono**. Weights 400 and 500 only.
 - UI sizes: 12 (captions, metadata), 14 (default), 16, 20, 24.
 - **Editor content:** body 16px / 1.7. Headings: H1 30px, H2 24px, H3 20px, all weight 500, with generous space above. Page title 40px weight 500.
 - Sentence case everywhere. Buttons start with a verb ("Create page", "Invite teammates"). No terminal punctuation on labels.
